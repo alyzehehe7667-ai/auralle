@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+# next
+.next/
+out/
+# env — NEVER commit secrets
+.env
+.env.*
+!.env.example
+# misc
+.DS_Store
+*.log
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+# local data files (import them, don't commit large CSVs)
+data/*.csv
+data/*.csv.gz
+data/*.tsv
+data/*.gz
+!data/pakistani_products.template.csv
+public/mediapipe/

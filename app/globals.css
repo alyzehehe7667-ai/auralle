@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+  body { @apply bg-cream text-cocoa font-sans antialiased; }
+  h1, h2, h3, h4 { @apply font-display text-cocoa; letter-spacing: -0.01em; }
+  ::selection { background: #F6D5E2; color: #49333B; }
+  :focus-visible { outline: 2px solid #AD456F; outline-offset: 2px; border-radius: 8px; }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
+  .card { @apply rounded-3xl bg-white/95 backdrop-blur-sm shadow-soft border border-rose-light/50; }
+  .card-pad { @apply p-6 sm:p-8; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-transform transition-opacity duration-200 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]; }
+  .btn-primary { @apply btn bg-rose text-white shadow-glow hover:bg-rose-dark hover:-translate-y-0.5; }
+  .btn-soft { @apply btn bg-blush text-rose hover:bg-rose-light hover:-translate-y-0.5; }
+  .btn-ghost { @apply btn border border-rose-light bg-white text-cocoa hover:border-rose hover:text-rose; }
+  .btn-sm { @apply px-4 py-2 text-xs; }
+  .input { @apply w-full rounded-2xl border border-beige bg-cream/60 px-4 py-3 text-sm text-cocoa placeholder:text-cocoa-soft/60 focus:border-rose focus:bg-white focus:outline-none focus:ring-4 focus:ring-rose-light/60 transition; }
+  .label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-cocoa-soft; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm transition-transform duration-150 cursor-pointer select-none hover:-translate-y-0.5; }
+  .chip-off { @apply chip border-beige bg-white text-cocoa-soft hover:border-rose-light hover:text-cocoa; }
+  .chip-on { @apply chip border-rose bg-blush text-rose font-medium; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.2em] text-rose; }
+  .tab { @apply whitespace-nowrap rounded-full px-4 py-2 text-sm transition-transform duration-150 hover:-translate-y-0.5; }
+  .tab-on { @apply tab bg-rose text-white shadow-glow; }
+  .tab-off { @apply tab text-cocoa-soft hover:bg-blush hover:text-rose; }
+}
+
+.bg-aura {
+  background:
+    radial-gradient(60% 60% at 85% 10%, rgba(246, 213, 226, 0.9) 0%, rgba(246, 213, 226, 0) 60%),
+    radial-gradient(50% 50% at 5% 90%, rgba(232, 213, 196, 0.7) 0%, rgba(232, 213, 196, 0) 60%),
+    #FFF8F2;
+}
+
+.notebook-paper {
+  background-color: #FFFDF9;
+  background-image:
+    linear-gradient(90deg, transparent 34px, rgba(246, 213, 226, 0.9) 34px, rgba(246, 213, 226, 0.9) 36px, transparent 36px),
+    repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(232, 213, 196, 0.45) 28px);
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #FCE8EF 25%, #FFF8F2 50%, #FCE8EF 75%);
+  background-size: 200% 100%;
+  @apply animate-shimmer rounded-2xl;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+/* GPU-composited animations (transform and opacity only) */
+@keyframes auralle-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  95.5% { transform: scaleY(0.08); }
+}
+@keyframes auralle-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes auralle-sparkle {
+  0%, 100% { transform: scale(0.84) rotate(0deg); opacity: 0.6; }
+  50% { transform: scale(1.16) rotate(14deg); opacity: 1; }
+}
+@keyframes auralle-wiggle {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes auralle-cloud {
+  0%, 100% { transform: translateX(-6px) translateY(0px); opacity: 0.65; }
+  50% { transform: translateX(8px) translateY(-4px); opacity: 0.85; }
+}
+@keyframes auralle-scan-beam {
+  0%, 100% { transform: translateY(0px); opacity: 0.45; }
+  50% { transform: translateY(152px); opacity: 0.95; }
+}
+@keyframes auralle-pulse-dot {
+  0%, 100% { transform: scale(0.9); opacity: 0.55; }
+  50% { transform: scale(1.35); opacity: 1; }
+}
+@keyframes auralle-glow-ring {
+  0%, 100% { transform: scale(0.98); opacity: 0.45; }
+  50% { transform: scale(1.07); opacity: 0.9; }
+}
+@keyframes auralle-msg-in {
+  0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes auralle-marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes auralle-confetti {
+  0% { opacity: 1; transform: translateY(8px) scale(0.5) rotate(0deg); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-48px) scale(1.15) rotate(28deg); }
+}
+
+.animate-blink { transform-box: fill-box; transform-origin: center; animation: auralle-blink 4.6s ease-in-out infinite; }
+.animate-bob { animation: auralle-bob 3.6s ease-in-out infinite; }
+.animate-bob-slow { animation: auralle-bob 5.2s ease-in-out infinite; }
+.animate-sparkle { transform-box: fill-box; transform-origin: center; animation: auralle-sparkle 2.8s ease-in-out infinite; }
+.animate-wiggle { transform-box: fill-box; transform-origin: center; animation: auralle-wiggle 4s ease-in-out infinite; }
+.animate-cloud { animation: auralle-cloud 7.5s ease-in-out infinite; }
+.animate-scan-beam { animation: auralle-scan-beam 4s ease-in-out infinite; }
+.animate-pulse-dot { transform-box: fill-box; transform-origin: center; animation: auralle-pulse-dot 2.4s ease-in-out infinite; }
+.animate-glow-ring { animation: auralle-glow-ring 2.8s ease-in-out infinite; }
+.animate-msg-in { animation: auralle-msg-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-marquee { display: flex; width: max-content; animation: auralle-marquee 32s linear infinite; }
+.animate-marquee:hover { animation-play-state: paused; }
+.animate-confetti { animation: auralle-confetti 1.6s ease-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .animate-marquee { animation: none !important; transform: none !important; }
+}
