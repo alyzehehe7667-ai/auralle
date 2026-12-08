@@ -37,7 +37,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   return (
     <div className="bg-aura relative min-h-[82vh] overflow-hidden py-12">
       <FloatingAuraDecor />
-      <div className="relative mx-auto w-full max-w-md px-5">
+      <div className="relative z-10 mx-auto w-full max-w-md px-5">
         <div className="mb-4 flex justify-center">
           <div className="scale-75"><CutePageSticker kind="auth" /></div>
         </div>

@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <div className="bg-aura relative overflow-hidden py-20 text-center">
       <FloatingAuraDecor />
-      <div className="container-page relative">
+      <div className="container-page relative z-10">
         <CuteNotFoundScene />
         <p className="eyebrow">404</p>
         <h1 className="mt-3 text-5xl font-semibold">This page lost its glow</h1>

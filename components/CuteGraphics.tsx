@@ -4,18 +4,117 @@
 export type IllustrationKind = "scan" | "routine" | "color" | "shelf" | "glow" | "profile" | "ask" | "auth";
 export type EmptyKind = "ingredients" | "products" | "compare" | "pakistan" | "palette" | "progress" | "journal" | "photos" | "generic";
 
-/** Subtle drifting pastel orbs and delicate sparkles for calm live atmosphere. */
+// Reusable dreamy SVG motifs shared by HeroDreamyDecor and FloatingAuraDecor
+type MotifProps = { className?: string; style?: React.CSSProperties; soft?: boolean };
+
+const Butterfly = ({ className, style, soft }: MotifProps) => (
+  <svg viewBox="0 0 36 32" className={className} style={style}>
+    <path d="M18 16C13 6 3 6 4 14c1 5 9 6 14 2Z" fill={soft ? "#FCE8EF" : "#F6D5E2"} stroke="#AD456F" strokeWidth="1.2" strokeOpacity="0.52" />
+    <path d="M18 16c5-10 15-10 14-2-1 5-9 6-14 2Z" fill={soft ? "#FCE8EF" : "#F6D5E2"} stroke="#AD456F" strokeWidth="1.2" strokeOpacity="0.52" />
+    <path d="M18 17c-4 2-10 8-7 11 3 3 7-3 7-11Z" fill={soft ? "#F6D5E2" : "#FCE8EF"} stroke="#AD456F" strokeWidth="1.1" strokeOpacity="0.48" />
+    <path d="M18 17c4 2 10 8 7 11-3 3-7-3-7-11Z" fill={soft ? "#F6D5E2" : "#FCE8EF"} stroke="#AD456F" strokeWidth="1.1" strokeOpacity="0.48" />
+    <line x1="18" y1="11" x2="18" y2="23" stroke="#49333B" strokeWidth="1.2" strokeLinecap="round" strokeOpacity="0.42" />
+  </svg>
+);
+
+const SatinBow = ({ className, style, soft }: MotifProps) => (
+  <svg viewBox="0 0 40 28" className={className} style={style}>
+    <path d="M20 14C14 5 4 5 6 14c2 6 10 4 14 0Z" fill={soft ? "#FCE8EF" : "#F6D5E2"} stroke="#AD456F" strokeWidth="1.2" strokeOpacity="0.52" />
+    <path d="M20 14c6-9 16-9 14 0-2 6-10 4-14 0Z" fill={soft ? "#FCE8EF" : "#F6D5E2"} stroke="#AD456F" strokeWidth="1.2" strokeOpacity="0.52" />
+    <path d="M18 15l-5 10M22 15l5 10" stroke="#AD456F" strokeWidth="1.3" strokeLinecap="round" strokeOpacity="0.42" />
+    <circle cx="20" cy="14" r="3" fill="#FFF8F2" stroke="#AD456F" strokeWidth="1.1" strokeOpacity="0.55" />
+  </svg>
+);
+
+const Flower = ({ className, style, soft }: MotifProps) => (
+  <svg viewBox="0 0 32 32" className={className} style={style}>
+    {[0, 72, 144, 216, 288].map((deg) => (
+      <ellipse key={deg} cx="16" cy="8.5" rx="3.8" ry="5.5" fill={soft ? "#FCE8EF" : "#F6D5E2"} stroke="#AD456F" strokeWidth="0.9" strokeOpacity="0.4" transform={`rotate(${deg} 16 16)`} />
+    ))}
+    <circle cx="16" cy="16" r="3.3" fill={soft ? "#F6D5E2" : "#FFF8F2"} stroke="#AD456F" strokeWidth="0.9" strokeOpacity="0.45" />
+  </svg>
+);
+
+const Heart = ({ className, style }: MotifProps) => (
+  <svg viewBox="0 0 24 24" className={className} style={style} fill="currentColor">
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
+  </svg>
+);
+
+const Sparkle = ({ className, style }: MotifProps) => (
+  <svg viewBox="0 0 24 24" className={className} style={style} fill="currentColor">
+    <path d="M12 2l2.1 6.1L20 10l-5.9 1.9L12 18l-2.1-6.1L4 10l5.9-1.9Z" />
+  </svg>
+);
+
+const Pearl = ({ className, style, soft }: MotifProps) => (
+  <svg viewBox="0 0 20 20" className={className} style={style}>
+    <circle cx="10" cy="10" r="7" fill={soft ? "#FCE8EF" : "#FFF8F2"} stroke="#F6D5E2" strokeWidth="1.5" />
+    <circle cx="7.5" cy="7.5" r="2" fill="#FFFFFF" />
+  </svg>
+);
+
+const Petal = ({ className, style, soft }: MotifProps) => (
+  <svg viewBox="0 0 24 24" className={className} style={style}>
+    <path d="M12 3c5 4 7 10 3 15-4 4-9 1-9-5 0-5 3-8 6-10Z" fill={soft ? "#FCE8EF" : "#F6D5E2"} stroke={soft ? "#F6D5E2" : undefined} strokeWidth="1" />
+  </svg>
+);
+
+/** Dreamy floating atmosphere shared across every subpage (PageHeader, Ask, Auth, 404). */
 export function FloatingAuraDecor() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      <div className="animate-bob-slow absolute -right-16 top-8 h-64 w-64 rounded-full bg-rose-light/45 blur-3xl" />
-      <div className="animate-bob absolute -left-20 bottom-4 h-72 w-72 rounded-full bg-beige/50 blur-3xl" />
-      <svg className="animate-sparkle absolute left-[6%] top-12 h-5 w-5 text-rose/30" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 2l2.2 6.2L20.5 10l-6.3 1.8L12 18l-2.2-6.2L3.5 10l6.3-1.8Z" />
-      </svg>
-      <svg className="animate-sparkle absolute right-[12%] bottom-10 h-4 w-4 text-rose/25" style={{ animationDelay: "1.4s" }} viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 2l2.2 6.2L20.5 10l-6.3 1.8L12 18l-2.2-6.2L3.5 10l6.3-1.8Z" />
-      </svg>
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden>
+      <div className="animate-bob-slow absolute -right-16 -top-10 h-64 w-64 rounded-full bg-[#FCE8EF]/80 blur-3xl" />
+      <div className="animate-bob absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-[#F6D5E2]/50 blur-3xl" style={{ animationDelay: "-2s" }} />
+      <Butterfly className="animate-dream-a absolute left-[4%] top-[14%] h-7 w-7 opacity-60" style={{ animationDuration: "8.8s" }} />
+      <Butterfly className="animate-dream-b absolute right-[16%] bottom-[16%] hidden h-6 w-6 opacity-55 sm:block" style={{ animationDuration: "10.4s", animationDelay: "-3s" }} soft />
+      <SatinBow className="animate-dream-b absolute left-[44%] top-[12%] h-6 w-8 opacity-55" style={{ animationDuration: "9.6s", animationDelay: "-1.5s" }} />
+      <Flower className="animate-dream-a absolute bottom-[14%] left-[12%] h-6 w-6 opacity-55" style={{ animationDuration: "9.2s", animationDelay: "-2.4s" }} />
+      <Flower className="animate-dream-b absolute right-[6%] top-[20%] hidden h-6 w-6 opacity-50 md:block" style={{ animationDuration: "10.8s", animationDelay: "-4.6s" }} soft />
+      <Heart className="animate-dream-c absolute left-[24%] top-[18%] h-4 w-4 text-[#AD456F]/30" style={{ animationDuration: "7.2s", animationDelay: "-1s" }} />
+      <Heart className="animate-dream-c absolute right-[28%] bottom-[18%] hidden h-3.5 w-3.5 text-[#AD456F]/30 sm:block" style={{ animationDuration: "8s", animationDelay: "-3.8s" }} />
+      <Sparkle className="animate-twinkle absolute left-[62%] top-[18%] h-4 w-4 text-[#AD456F]/40" style={{ animationDuration: "4.8s" }} />
+      <Sparkle className="animate-twinkle absolute bottom-[18%] left-[36%] h-4 w-4 text-[#AD456F]/35" style={{ animationDuration: "5.8s", animationDelay: "-2.2s" }} />
+      <Pearl className="animate-dream-c absolute left-[34%] top-[10%] h-3.5 w-3.5 opacity-70" style={{ animationDuration: "7.5s", animationDelay: "-0.7s" }} />
+      <Pearl className="animate-dream-c absolute right-[22%] top-[14%] h-3.5 w-3.5 opacity-70" style={{ animationDuration: "8.4s", animationDelay: "-2.9s" }} soft />
+      <Petal className="animate-dream-a absolute bottom-[12%] right-[10%] h-4 w-4 opacity-55" style={{ animationDuration: "9.4s", animationDelay: "-1.8s" }} />
+      <Petal className="animate-dream-b absolute left-[8%] bottom-[34%] hidden h-4 w-4 opacity-50 sm:block" style={{ animationDuration: "10.2s", animationDelay: "-4.2s" }} soft />
+    </div>
+  );
+}
+
+/**
+ * Dreamy, delicate, feminine floating background behind the Home hero heading.
+ * Includes butterflies, sparkles, flowers, satin bows, hearts, pearls & petals.
+ */
+export function HeroDreamyDecor() {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden>
+      <div className="animate-bob-slow absolute -left-16 -top-12 h-80 w-80 rounded-full bg-[#FCE8EF]/90 blur-3xl" />
+      <div className="animate-bob absolute left-[24%] top-[28%] h-72 w-72 rounded-full bg-[#F6D5E2]/55 blur-3xl" style={{ animationDelay: "-2s" }} />
+      <div className="animate-bob-slow absolute -bottom-16 left-[4%] h-72 w-72 rounded-full bg-[#F6D5E2]/60 blur-3xl" style={{ animationDelay: "-3.5s" }} />
+
+      {/* Left hero dreamy layer behind "Discover Your Skin. Define Your Beauty." */}
+      <div className="absolute inset-y-0 left-0 w-full lg:w-[58%]">
+        <Butterfly className="animate-dream-a absolute left-[5%] top-[8%] h-8 w-8 opacity-70" style={{ animationDuration: "8.5s" }} />
+        <Butterfly className="animate-dream-b absolute right-[12%] top-[24%] hidden h-7 w-7 opacity-65 sm:block" style={{ animationDuration: "10.2s", animationDelay: "-2.8s" }} soft />
+        <SatinBow className="animate-dream-b absolute left-[46%] top-[9%] h-7 w-9 opacity-65" style={{ animationDuration: "9.4s", animationDelay: "-1.5s" }} />
+        <SatinBow className="animate-dream-a absolute bottom-[12%] left-[8%] hidden h-6 w-8 opacity-55 sm:block" style={{ animationDuration: "11s", animationDelay: "-4s" }} soft />
+        <Flower className="animate-dream-a absolute left-[3%] top-[44%] h-7 w-7 opacity-60" style={{ animationDuration: "9.8s", animationDelay: "-3.1s" }} />
+        <Flower className="animate-dream-b absolute bottom-[18%] right-[16%] h-6 w-6 opacity-60" style={{ animationDuration: "8.8s", animationDelay: "-5.2s" }} soft />
+        <Heart className="animate-dream-c absolute left-[24%] top-[10%] h-4 w-4 text-[#AD456F]/35" style={{ animationDuration: "6.8s", animationDelay: "-1.2s" }} />
+        <Heart className="animate-dream-c absolute bottom-[28%] right-[8%] hidden h-4 w-4 text-[#AD456F]/30 sm:block" style={{ animationDuration: "7.6s", animationDelay: "-3.6s" }} />
+        <Sparkle className="animate-twinkle absolute left-[72%] top-[14%] h-5 w-5 text-[#AD456F]/45" style={{ animationDuration: "4.6s" }} />
+        <Sparkle className="animate-twinkle absolute left-[12%] top-[24%] h-4 w-4 text-[#AD456F]/40" style={{ animationDuration: "5.4s", animationDelay: "-2.1s" }} />
+        <Sparkle className="animate-twinkle absolute bottom-[14%] left-[44%] h-5 w-5 text-[#AD456F]/40" style={{ animationDuration: "6s", animationDelay: "-1.1s" }} />
+        <Sparkle className="animate-twinkle absolute right-[6%] top-[52%] hidden h-4 w-4 text-[#AD456F]/35 sm:block" style={{ animationDuration: "5.1s", animationDelay: "-3.4s" }} />
+        <Pearl className="animate-dream-c absolute left-[35%] top-[6%] h-4 w-4 opacity-75" style={{ animationDuration: "7.4s", animationDelay: "-0.8s" }} />
+        <Pearl className="animate-dream-c absolute bottom-[26%] left-[4%] h-3.5 w-3.5 opacity-70" style={{ animationDuration: "8.2s", animationDelay: "-2.7s" }} soft />
+        <Pearl className="animate-dream-c absolute bottom-[8%] right-[30%] h-3.5 w-3.5 opacity-75" style={{ animationDuration: "6.9s", animationDelay: "-4.5s" }} />
+        <Petal className="animate-dream-a absolute bottom-[22%] left-[60%] h-5 w-5 opacity-60" style={{ animationDuration: "9.1s", animationDelay: "-1.9s" }} />
+        <Petal className="animate-dream-b absolute bottom-[6%] left-[18%] h-4 w-4 opacity-55" style={{ animationDuration: "10.6s", animationDelay: "-4.8s" }} soft />
+        <Petal className="animate-dream-a absolute right-[20%] top-[10%] hidden h-4 w-4 opacity-55 sm:block" style={{ animationDuration: "8.4s", animationDelay: "-3.3s" }} />
+      </div>
     </div>
   );
 }

@@ -7,7 +7,7 @@ export default function AskAuralle() {
   return (
     <div className="bg-aura relative overflow-hidden">
       <FloatingAuraDecor />
-      <div className="container-page relative grid gap-8 py-8 lg:grid-cols-[0.75fr_1.25fr] lg:py-12">
+      <div className="container-page relative z-10 grid gap-8 py-8 lg:grid-cols-[0.75fr_1.25fr] lg:py-12">
         <div className="hidden lg:block">
           <div className="mb-4"><CutePageSticker kind="ask" /></div>
           <p className="eyebrow">Ask Auralle</p>

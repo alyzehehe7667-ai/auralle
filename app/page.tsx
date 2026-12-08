@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowIcon, ChatIcon, LockIcon, PaletteIcon, RoutineIcon, ScanIcon, ShelfIcon, ShieldIcon, SparkleIcon } from "@/components/icons";
-import { CuteBeautyHero, FloatingAuraDecor } from "@/components/CuteGraphics";
+import { CuteBeautyHero, HeroDreamyDecor } from "@/components/CuteGraphics";
 import { Reveal } from "@/components/Motion";
 
 const FEATURES = [
@@ -19,8 +19,8 @@ export default function HomePage() {
     <>
       {/* HERO */}
       <section className="bg-aura relative overflow-hidden">
-        <FloatingAuraDecor />
-        <div className="container-page relative grid items-center gap-10 pb-12 pt-6 lg:grid-cols-[1.1fr_0.9fr] lg:pb-16 lg:pt-10">
+        <HeroDreamyDecor />
+        <div className="container-page relative z-10 grid items-center gap-10 pb-12 pt-6 lg:grid-cols-[1.1fr_0.9fr] lg:pb-16 lg:pt-10">
           <div>
             <p className="eyebrow animate-fade-up">Find your shade, find your glow</p>
             <h1 className="mt-4 animate-fade-up text-4xl font-semibold leading-[1.06] sm:text-5xl lg:text-6xl">

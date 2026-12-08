@@ -7,7 +7,7 @@ export function PageHeader({ eyebrow, title, subtitle, illustration, children }:
   return (
     <section className="bg-aura relative overflow-hidden">
       <FloatingAuraDecor />
-      <div className="container-page relative flex flex-col items-start justify-between gap-6 pb-10 pt-8 sm:flex-row sm:items-center sm:pb-14 sm:pt-12">
+      <div className="container-page relative z-10 flex flex-col items-start justify-between gap-6 pb-10 pt-8 sm:flex-row sm:items-center sm:pb-14 sm:pt-12">
         <div>
           <p className="eyebrow animate-fade-up">{eyebrow}</p>
           <h1 className="mt-3 max-w-3xl animate-fade-up text-4xl font-semibold leading-tight sm:text-5xl">{title}</h1>

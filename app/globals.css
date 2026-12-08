@@ -99,6 +99,22 @@
   60% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-48px) scale(1.15) rotate(28deg); }
 }
+@keyframes auralle-dream-a {
+  0%, 100% { opacity: 0.42; transform: translate3d(0px, 0px, 0) rotate(-4deg); }
+  50% { opacity: 0.88; transform: translate3d(8px, -14px, 0) rotate(6deg); }
+}
+@keyframes auralle-dream-b {
+  0%, 100% { opacity: 0.35; transform: translate3d(0px, 0px, 0) rotate(5deg); }
+  50% { opacity: 0.82; transform: translate3d(-10px, -12px, 0) rotate(-7deg); }
+}
+@keyframes auralle-dream-c {
+  0%, 100% { opacity: 0.48; transform: translate3d(0px, 2px, 0) scale(0.94); }
+  50% { opacity: 0.92; transform: translate3d(6px, -10px, 0) scale(1.06); }
+}
+@keyframes auralle-twinkle {
+  0%, 100% { opacity: 0.25; transform: translateY(0px) scale(0.8) rotate(0deg); }
+  50% { opacity: 0.9; transform: translateY(-7px) scale(1.15) rotate(18deg); }
+}
 
 .animate-blink { transform-box: fill-box; transform-origin: center; animation: auralle-blink 4.6s ease-in-out infinite; }
 .animate-bob { animation: auralle-bob 3.6s ease-in-out infinite; }
@@ -113,6 +129,10 @@
 .animate-marquee { display: flex; width: max-content; animation: auralle-marquee 32s linear infinite; }
 .animate-marquee:hover { animation-play-state: paused; }
 .animate-confetti { animation: auralle-confetti 1.6s ease-out forwards; }
+.animate-dream-a { animation: auralle-dream-a 8s ease-in-out infinite; }
+.animate-dream-b { animation: auralle-dream-b 9.5s ease-in-out infinite; }
+.animate-dream-c { animation: auralle-dream-c 7s ease-in-out infinite; }
+.animate-twinkle { animation: auralle-twinkle 4.8s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
