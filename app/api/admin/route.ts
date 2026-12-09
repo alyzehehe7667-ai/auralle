@@ -1,100 +1,168 @@
-import { z } from "zod";
-import { handle, json, parseBody, requireAdmin, HttpError } from "@/lib/api";
+import { handle, json, requireAdmin } from "@/lib/api";
 import { query } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-const pkProductSchema = z.object({
-  action: z.literal("add_pk_product"),
-  name: z.string().trim().min(2).max(160),
-  brand: z.string().trim().min(2).max(80),
-  category: z.string().trim().max(60).optional(),
-  price_pkr: z.number().positive().max(200000).nullable().optional(),
-  size: z.string().trim().max(40).optional(),
-  ingredients_text: z.string().trim().max(2000).optional(),
-  concerns: z.string().trim().max(200).optional(),
-  skin_types: z.string().trim().max(120).optional(),
-  where_to_buy: z.string().trim().max(120).optional(),
-  url: z.string().trim().url().max(300).optional().or(z.literal("")),
-  image_url: z.string().trim().url().max(400).optional().or(z.literal("")),
-});
+const RANGES: Record<string, number> = { "7d": 7, "30d": 30, "90d": 90 };
 
-const roleSchema = z.object({
-  action: z.literal("set_role"),
-  user_id: z.string().uuid(),
-  role: z.enum(["user", "admin"]),
-});
+export const GET = handle(async (req: Request) => {
+  const admin = await requireAdmin();
+  const rangeParam = new URL(req.url).searchParams.get("range") ?? "30d";
+  const days = RANGES[rangeParam] ?? 30;
+  const effectiveRange = days === 7 ? "7d" : days === 90 ? "90d" : "30d";
 
-const postSchema = z.discriminatedUnion("action", [pkProductSchema, roleSchema]);
-
-export const GET = handle(async () => {
-  await requireAdmin();
   const [counts] = await query<{
-    users: number; scans: number; photos: number; journals: number; saved: number;
-    products: number; pakistani_products: number; ingredients: number; skin_tones: number;
-  }>(`
+    users: number;
+    new_users: number;
+    active_users: number;
+    scans: number;
+    photos_total: number;
+    photos_shared: number;
+    journals: number;
+    saved_routines: number;
+    saved_total: number;
+    products: number;
+    pakistani_products: number;
+    ingredients: number;
+    skin_tones: number;
+    chat_requests: number;
+    chat_errors: number;
+    chat_avg_ms: number | null;
+  }>(
+    `
     SELECT
       (SELECT count(*)::int FROM users) AS users,
+      (SELECT count(*)::int FROM users WHERE created_at >= now() - ($1::int * interval '1 day')) AS new_users,
+      (SELECT count(*)::int FROM users WHERE status = 'active') AS active_users,
       (SELECT count(*)::int FROM scan_results) AS scans,
-      (SELECT count(*)::int FROM photos) AS photos,
+      (SELECT count(*)::int FROM photos) AS photos_total,
+      (SELECT count(*)::int FROM photos WHERE admin_consent = true) AS photos_shared,
       (SELECT count(*)::int FROM journal_entries) AS journals,
-      (SELECT count(*)::int FROM saved_items) AS saved,
+      (SELECT count(*)::int FROM saved_items WHERE kind = 'routine') AS saved_routines,
+      (SELECT count(*)::int FROM saved_items) AS saved_total,
       (SELECT count(*)::int FROM products) AS products,
       (SELECT count(*)::int FROM pakistani_products) AS pakistani_products,
       (SELECT count(*)::int FROM ingredients) AS ingredients,
-      (SELECT count(*)::int FROM skin_tones) AS skin_tones
-  `);
-  const users = await query<{ id: string; name: string; email: string; role: string; created_at: string }>(
-    `SELECT id, name, email, role, created_at FROM users ORDER BY created_at DESC LIMIT 50`
+      (SELECT count(*)::int FROM skin_tones) AS skin_tones,
+      (SELECT count(*)::int FROM chat_logs WHERE created_at >= now() - ($1::int * interval '1 day')) AS chat_requests,
+      (SELECT count(*)::int FROM chat_logs WHERE status_code >= 400 AND created_at >= now() - ($1::int * interval '1 day')) AS chat_errors,
+      (SELECT round(avg(latency_ms))::int FROM chat_logs WHERE created_at >= now() - ($1::int * interval '1 day')) AS chat_avg_ms
+    `,
+    [days]
   );
-  const pkProducts = await query<{ id: number; name: string; brand: string; category: string | null; price_pkr: number | null; size: string | null }>(
-    `SELECT id, name, brand, category, price_pkr::float AS price_pkr, size FROM pakistani_products ORDER BY id DESC LIMIT 30`
-  );
-  return json({ counts, users, pkProducts });
-});
 
-export const POST = handle(async (req: Request) => {
-  const admin = await requireAdmin();
-  const body = await parseBody(req, postSchema);
+  const [userSeries, scanSeries, chatSeries] = await Promise.all([
+    query<{ day: string; count: number }>(
+      `SELECT to_char(d::date, 'YYYY-MM-DD') AS day, count(u.id)::int AS count
+       FROM generate_series((current_date - ($1::int - 1)), current_date, interval '1 day') AS d
+       LEFT JOIN users u ON u.created_at::date = d::date
+       GROUP BY d ORDER BY d ASC`,
+      [days]
+    ),
+    query<{ day: string; count: number }>(
+      `SELECT to_char(d::date, 'YYYY-MM-DD') AS day, count(s.id)::int AS count
+       FROM generate_series((current_date - ($1::int - 1)), current_date, interval '1 day') AS d
+       LEFT JOIN scan_results s ON s.created_at::date = d::date
+       GROUP BY d ORDER BY d ASC`,
+      [days]
+    ),
+    query<{ day: string; count: number; errors: number }>(
+      `SELECT to_char(d::date, 'YYYY-MM-DD') AS day,
+              count(c.id)::int AS count,
+              count(*) FILTER (WHERE c.status_code >= 400)::int AS errors
+       FROM generate_series((current_date - ($1::int - 1)), current_date, interval '1 day') AS d
+       LEFT JOIN chat_logs c ON c.created_at::date = d::date
+       GROUP BY d ORDER BY d ASC`,
+      [days]
+    ),
+  ]);
 
-  if (body.action === "set_role") {
-    if (body.user_id === admin.id && body.role !== "admin") {
-      throw new HttpError(400, "You cannot remove your own admin access.");
-    }
-    const [updated] = await query<{ id: string; role: string }>(
-      `UPDATE users SET role = $1 WHERE id = $2 RETURNING id, role`,
-      [body.role, body.user_id]
-    );
-    if (!updated) throw new HttpError(404, "User not found.");
-    return json({ ok: true, user: updated });
-  }
+  const [skinTypes, topConcerns] = await Promise.all([
+    query<{ label: string; count: number }>(
+      `SELECT coalesce(skin_type, 'unspecified') AS label, count(*)::int AS count
+       FROM scan_results
+       WHERE created_at >= now() - ($1::int * interval '1 day')
+       GROUP BY 1 ORDER BY 2 DESC LIMIT 8`,
+      [days]
+    ),
+    query<{ label: string; count: number }>(
+      `SELECT c.val AS label, count(*)::int AS count
+       FROM scan_results s,
+            LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(s.concerns) = 'array' THEN s.concerns ELSE '[]'::jsonb END) AS c(val)
+       WHERE s.created_at >= now() - ($1::int * interval '1 day')
+       GROUP BY 1 ORDER BY 2 DESC LIMIT 10`,
+      [days]
+    ),
+  ]);
 
-  const [item] = await query(
-    `INSERT INTO pakistani_products (name, brand, category, price_pkr, size, ingredients_text, concerns, skin_types, where_to_buy, url, image_url)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-     RETURNING id, name, brand, category, price_pkr::float AS price_pkr, size`,
-    [
-      body.name,
-      body.brand,
-      body.category || "Skincare",
-      body.price_pkr ?? null,
-      body.size || null,
-      body.ingredients_text || null,
-      body.concerns || null,
-      body.skin_types || null,
-      body.where_to_buy || `${body.brand} Official Store`,
-      body.url || null,
-      body.image_url || null,
-    ]
-  );
-  return json({ ok: true, item }, 201);
-});
+  const [chatTopics, chatErrors] = await Promise.all([
+    query<{ topic: string; count: number; avg_ms: number }>(
+      `SELECT coalesce(topic_category, 'general') AS topic,
+              count(*)::int AS count,
+              coalesce(round(avg(latency_ms))::int, 0) AS avg_ms
+       FROM chat_logs
+       WHERE created_at >= now() - ($1::int * interval '1 day')
+       GROUP BY 1 ORDER BY 2 DESC`,
+      [days]
+    ),
+    query<{ error_code: string; status_code: number; count: number }>(
+      `SELECT coalesce(error_code, status_code::text) AS error_code, status_code, count(*)::int AS count
+       FROM chat_logs
+       WHERE status_code >= 400 AND created_at >= now() - ($1::int * interval '1 day')
+       GROUP BY 1, 2 ORDER BY 3 DESC`,
+      [days]
+    ),
+  ]);
 
-export const DELETE = handle(async (req: Request) => {
-  await requireAdmin();
-  const id = new URL(req.url).searchParams.get("id") ?? "";
-  if (!/^\d{1,15}$/.test(id)) throw new HttpError(400, "Invalid id.");
-  const rows = await query("DELETE FROM pakistani_products WHERE id = $1 RETURNING id", [id]);
-  if (!rows.length) throw new HttpError(404, "Product not found.");
-  return json({ ok: true });
+  const [popularSaved, routineChecksCount, recentActivity] = await Promise.all([
+    query<{ kind: string; label: string; source: string | null; count: number }>(
+      `SELECT kind, label, max(source) AS source, count(*)::int AS count
+       FROM saved_items
+       GROUP BY kind, label
+       ORDER BY count DESC LIMIT 10`
+    ),
+    query<{ count: number; am_count: number; pm_count: number }>(
+      `SELECT count(*)::int AS count,
+              count(*) FILTER (WHERE lower(step_key) LIKE 'am%')::int AS am_count,
+              count(*) FILTER (WHERE lower(step_key) LIKE 'pm%')::int AS pm_count
+       FROM routine_checks WHERE done = true`
+    ),
+    query<{ kind: string; title: string; detail: string; created_at: string }>(
+      `(SELECT 'user' AS kind, name AS title, 'New user registered' AS detail, created_at FROM users)
+       UNION ALL
+       (SELECT 'scan' AS kind, coalesce(skin_type, 'Skin scan') AS title, 'Completed AI skin scan' AS detail, created_at FROM scan_results)
+       UNION ALL
+       (SELECT 'photo' AS kind, kind AS title, 'Shared photo with admin' AS detail, admin_consent_at AS created_at FROM photos WHERE admin_consent = true AND admin_consent_at IS NOT NULL)
+       UNION ALL
+       (SELECT 'chat' AS kind, coalesce(topic_category, 'general') AS title, 'Ask Auralle request (' || status_code || ')' AS detail, created_at FROM chat_logs)
+       ORDER BY created_at DESC LIMIT 18`
+    ),
+  ]);
+
+  return json({
+    range: effectiveRange,
+    admin: {
+      id: admin.id,
+      name: admin.name,
+      email: admin.email,
+      configuredAdminEmail: (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase() || null,
+    },
+    counts,
+    series: { users: userSeries, scans: scanSeries, chats: chatSeries },
+    skinScan: { skinTypes, topConcerns },
+    chatbot: { topics: chatTopics, errors: chatErrors },
+    engagement: {
+      popularSaved,
+      routineChecks: routineChecksCount[0] ?? { count: 0, am_count: 0, pm_count: 0 },
+      featureUsage: [
+        { feature: "Skin Scan", count: counts.scans },
+        { feature: "Ask Auralle", count: counts.chat_requests },
+        { feature: "Glow Routine Checks", count: routineChecksCount[0]?.count ?? 0 },
+        { feature: "Saved Items & Routines", count: counts.saved_total },
+        { feature: "Skin Journal", count: counts.journals },
+        { feature: "Shared Photos", count: counts.photos_shared },
+      ],
+    },
+    recentActivity,
+  });
 });

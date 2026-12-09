@@ -18,9 +18,16 @@ export async function requireUser(): Promise<SessionUser> {
   return user;
 }
 
+export function isAuthorizedAdmin(user: Pick<SessionUser, "email" | "role" | "status">): boolean {
+  if (user.status !== "active") return false;
+  const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+  if (adminEmail) return user.email.toLowerCase() === adminEmail && user.role === "admin";
+  return user.role === "admin";
+}
+
 export async function requireAdmin(): Promise<SessionUser> {
   const user = await requireUser();
-  if (user.role !== "admin") throw new HttpError(403, "Admin access required.");
+  if (!isAuthorizedAdmin(user)) throw new HttpError(403, "Admin access required.");
   return user;
 }
 

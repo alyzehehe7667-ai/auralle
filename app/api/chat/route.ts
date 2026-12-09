@@ -1,6 +1,7 @@
 import { handle, json, parseBody, clientIp, HttpError } from "@/lib/api";
 import { chatSchema } from "@/lib/validation";
 import { getCurrentUser } from "@/lib/auth";
+import { query } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,29 @@ Rules you must always follow:
 
 const URGENT = /(can'?t breathe|difficulty breathing|throat (is )?swell|face (is )?swell|anaphyla|bleeding mole|mole (is )?(changing|bleeding|growing)|pus|infect|fever|chemical burn|blister)/i;
 
+function classifyTopic(text: string): string {
+  const s = text.toLowerCase();
+  if (/(acne|pimple|breakout|blemish|blackhead|whitehead|pore)/.test(s)) return "acne";
+  if (/(ingredient|inci|niacinamide|retinol|salicylic|hyaluronic|aha|bha|vitamin c|ceramide|spf)/.test(s)) return "ingredients";
+  if (/(routine|morning|evening|am|pm|cleanser|moisturizer|serum|toner|layer)/.test(s)) return "routine";
+  if (/(makeup|shade|foundation|lipstick|blush|undertone|concealer|primer)/.test(s)) return "makeup";
+  if (/(hair|scalp|shampoo|conditioner|frizz|hairfall)/.test(s)) return "haircare";
+  if (/(redness|sensitive|dry|oily|eczema|barrier|dark spot|pigment|melasma)/.test(s)) return "skin_concerns";
+  return "general";
+}
+
+// Logs only anonymous telemetry (never stores private user messages).
+async function logChatTelemetry(statusCode: number, startedMs: number, topic: string, errorCode: string | null, isAuthenticated: boolean) {
+  try {
+    await query(
+      "INSERT INTO chat_logs (status_code, latency_ms, topic_category, error_code, is_authenticated) VALUES ($1, $2, $3, $4, $5)",
+      [statusCode, Math.max(0, Date.now() - startedMs), topic, errorCode, isAuthenticated]
+    );
+  } catch {
+    // Telemetry must never break chat responses.
+  }
+}
+
 export const POST = handle(async (req: Request) => {
   const key = process.env.NVIDIA_API_KEY;
   if (!key) throw new HttpError(503, "Ask Auralle isn't connected yet (NVIDIA_API_KEY missing).");
@@ -38,6 +62,8 @@ export const POST = handle(async (req: Request) => {
   const isNemotron = /nemotron/i.test(model);
   const timeoutMs = Math.max(5_000, Number(process.env.NVIDIA_TIMEOUT_MS) || TIMEOUT_MS);
   const started = Date.now();
+  const topic = classifyTopic(last.content);
+  const isAuthed = Boolean(user);
   console.log(`[chat] NVIDIA request start model=${model} keyLoaded=true timeoutMs=${timeoutMs} msgs=${messages.length}`);
 
   const controller = new AbortController();
@@ -67,13 +93,18 @@ export const POST = handle(async (req: Request) => {
       const timedOut = e.name === "AbortError" || e.name === "TimeoutError";
       // Real reason goes to the server log only (never includes the key).
       console.error(`[chat] NVIDIA fetch failed after ${Date.now() - started}ms`, { name: e.name, message: e.message, causeCode: e.cause?.code, causeMessage: e.cause?.message, timedOut });
-      if (timedOut) throw new HttpError(504, "Ask Auralle took too long to respond. Please try again.");
+      if (timedOut) {
+        await logChatTelemetry(504, started, topic, "timeout", isAuthed);
+        throw new HttpError(504, "Ask Auralle took too long to respond. Please try again.");
+      }
+      await logChatTelemetry(502, started, topic, "network_error", isAuthed);
       throw new HttpError(502, "Ask Auralle couldn't reach its AI service. Please try again shortly.");
     }
     console.log(`[chat] NVIDIA responded status=${res.status} headersAfter=${Date.now() - started}ms`);
     if (!res.ok) {
       const body = (await res.text().catch(() => "")).slice(0, 800);
       console.error("[chat] NVIDIA API error", res.status, body);
+      await logChatTelemetry(res.status, started, topic, `nvidia_${res.status}`, isAuthed);
       if (res.status === 401 || res.status === 403) throw new HttpError(502, "Ask Auralle's AI service rejected our credentials. Please contact support.");
       if (res.status === 404 || res.status === 410) throw new HttpError(502, "Ask Auralle's AI model is no longer available. Please contact support.");
       if (res.status === 429) throw new HttpError(429, "Ask Auralle is busy right now. Please try again in a moment.");
@@ -84,7 +115,11 @@ export const POST = handle(async (req: Request) => {
     } catch (err) {
       const e = err as Error;
       console.error(`[chat] NVIDIA body read failed after ${Date.now() - started}ms`, { name: e.name, message: e.message });
-      if (e.name === "AbortError" || e.name === "TimeoutError") throw new HttpError(504, "Ask Auralle took too long to respond. Please try again.");
+      if (e.name === "AbortError" || e.name === "TimeoutError") {
+        await logChatTelemetry(504, started, topic, "body_timeout", isAuthed);
+        throw new HttpError(504, "Ask Auralle took too long to respond. Please try again.");
+      }
+      await logChatTelemetry(502, started, topic, "invalid_json", isAuthed);
       throw new HttpError(502, "Ask Auralle couldn't answer that. Please try again.");
     }
   } finally {
@@ -94,9 +129,13 @@ export const POST = handle(async (req: Request) => {
   console.log(`[chat] NVIDIA done totalMs=${Date.now() - started} finish=${choice?.finish_reason} contentLen=${choice?.message?.content?.length ?? 0} reasoningLen=${choice?.message?.reasoning_content?.length ?? 0}`);
   // Drop any inline <think>…</think> block some reasoning models put in content.
   let reply = choice?.message?.content?.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-  if (!reply) throw new HttpError(502, "Ask Auralle couldn't answer that. Please try rephrasing.");
+  if (!reply) {
+    await logChatTelemetry(502, started, topic, "empty_reply", isAuthed);
+    throw new HttpError(502, "Ask Auralle couldn't answer that. Please try rephrasing.");
+  }
   if (URGENT.test(last.content)) {
     reply = "⚠️ What you describe may need medical attention. Please see a doctor or dermatologist — or seek urgent care if you have swelling or trouble breathing.\n\n" + reply;
   }
+  await logChatTelemetry(200, started, topic, null, isAuthed);
   return json({ reply });
 });

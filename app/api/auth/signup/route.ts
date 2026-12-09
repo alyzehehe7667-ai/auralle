@@ -12,8 +12,8 @@ export const POST = handle(async (req: Request) => {
   const hash = await hashPassword(password);
   const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
   const role = adminEmail && adminEmail === email ? "admin" : "user";
-  const [user] = await query<{ id: string }>("INSERT INTO users (email, password_hash, name, role) VALUES ($1, $2, $3, $4) RETURNING id", [email, hash, name, role]);
+  const [user] = await query<{ id: string }>("INSERT INTO users (email, password_hash, name, role, status) VALUES ($1, $2, $3, $4, 'active') RETURNING id", [email, hash, name, role]);
   await query("INSERT INTO profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [user.id]);
   await createSession(user.id);
-  return json({ ok: true, user: { id: user.id, email, name, role } }, 201);
+  return json({ ok: true, user: { id: user.id, email, name, role, status: "active", isAdmin: role === "admin" } }, 201);
 });

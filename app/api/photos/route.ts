@@ -7,7 +7,10 @@ const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export const GET = handle(async () => {
   const user = await requireUser();
-  const photos = await query("SELECT id, kind, note, taken_on, created_at FROM photos WHERE user_id = $1 ORDER BY taken_on DESC, created_at DESC", [user.id]);
+  const photos = await query(
+    "SELECT id, kind, note, taken_on, admin_consent, admin_consent_at, created_at FROM photos WHERE user_id = $1 ORDER BY taken_on DESC, created_at DESC",
+    [user.id]
+  );
   return json({ photos });
 });
 
@@ -23,6 +26,7 @@ export const POST = handle(async (req: Request) => {
   const kind = String(form.get("kind") ?? "");
   const note = String(form.get("note") ?? "").slice(0, 200) || null;
   const takenOn = String(form.get("taken_on") ?? "");
+  const adminConsent = String(form.get("admin_consent") ?? "") === "true";
   if (!(file instanceof File)) throw new HttpError(400, "No photo attached.");
   if (!TYPES.includes(file.type)) throw new HttpError(400, "Photo must be JPEG, PNG or WebP.");
   if (file.size > MAX_BYTES) throw new HttpError(400, "Photo is too large (max 1.5 MB).");
@@ -34,8 +38,10 @@ export const POST = handle(async (req: Request) => {
   const isWebp = buf.subarray(0, 4).toString() === "RIFF" && buf.subarray(8, 12).toString() === "WEBP";
   if (!isJpeg && !isPng && !isWebp) throw new HttpError(400, "File is not a valid image.");
   const date = /^\d{4}-\d{2}-\d{2}$/.test(takenOn) ? takenOn : new Date().toISOString().slice(0, 10);
-  const [row] = await query("INSERT INTO photos (user_id, kind, mime, data, note, taken_on) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, kind, note, taken_on, created_at",
-    [user.id, kind, file.type, buf, note, date]);
+  const [row] = await query(
+    "INSERT INTO photos (user_id, kind, mime, data, note, taken_on, admin_consent, admin_consent_at) VALUES ($1,$2,$3,$4,$5,$6,$7, CASE WHEN $7 THEN now() ELSE NULL END) RETURNING id, kind, note, taken_on, admin_consent, admin_consent_at, created_at",
+    [user.id, kind, file.type, buf, note, date, adminConsent]
+  );
   return json({ photo: row }, 201);
 });
 

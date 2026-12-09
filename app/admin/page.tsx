@@ -1,18 +1,20 @@
 import { PageHeader } from "@/components/ui";
 import { AdminDashboard } from "./AdminDashboard";
 
-export const metadata = { title: "Admin Profile" };
+export const metadata = { title: "Admin Dashboard" };
 
 export default function AdminPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Admin Profile"
+        eyebrow="Administrator Workspace"
         title="Manage Auralle"
-        subtitle="Monitor real datasets, manage Pakistani beauty products, and oversee user accounts & roles."
+        subtitle="Oversee users, consented photo sharing, Pakistani skincare products, ingredients, editorial guides, and live analytics."
         illustration="profile"
       />
-      <div className="container-page -mt-4"><AdminDashboard /></div>
+      <div className="container-page -mt-4 pb-16">
+        <AdminDashboard />
+      </div>
     </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-type User = { id: string; email: string; name: string; role?: "user" | "admin" } | null;
+type User = { id: string; email: string; name: string; role?: "user" | "admin"; status?: "active" | "suspended"; isAdmin?: boolean } | null;
 type Ctx = { user: User; loading: boolean; db: boolean; refresh: () => Promise<void>; setUser: (u: User) => void };
 
 const UserContext = createContext<Ctx>({ user: null, loading: true, db: true, refresh: async () => {}, setUser: () => {} });

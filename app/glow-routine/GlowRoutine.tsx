@@ -23,6 +23,16 @@ export function GlowRoutine() {
   const [done, setDone] = useState<string[]>([]);
   const [care, setCare] = useState<keyof typeof CONCERN_CARE>("acne");
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [careMap, setCareMap] = useState(CONCERN_CARE);
+  const [conflictRules, setConflictRules] = useState(CONFLICTS);
+
+  useEffect(() => {
+    fetch("/api/content").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const g = d?.content?.glow_routine;
+      if (g?.concernCare) setCareMap({ ...CONCERN_CARE, ...g.concernCare });
+      if (Array.isArray(g?.conflicts) && g.conflicts.length) setConflictRules(g.conflicts);
+    }).catch(() => {});
+  }, []);
 
   // Prefill from profile → latest scan
   useEffect(() => {
@@ -155,21 +165,21 @@ export function GlowRoutine() {
       <div>
         <p className="eyebrow">Concern-wise care</p>
         <h2 className="mt-1 text-3xl font-semibold">Care for your concerns</h2>
-        <div className="mt-5"><Tabs value={care} onChange={setCare} items={(Object.keys(CONCERN_CARE) as (keyof typeof CONCERN_CARE)[]).map((k) => ({ v: k, label: CONCERN_CARE[k].title }))} /></div>
+        <div className="mt-5"><Tabs value={care} onChange={setCare} items={(Object.keys(careMap) as (keyof typeof CONCERN_CARE)[]).map((k) => ({ v: k, label: careMap[k].title }))} /></div>
         <div className="mt-5 grid gap-5 lg:grid-cols-3">
           <div className="rounded-4xl bg-rose p-7 text-white shadow-glow">
-            <h3 className="text-2xl text-white">{CONCERN_CARE[care].title} skin</h3>
-            <p className="mt-3 text-sm leading-relaxed text-white/90">{CONCERN_CARE[care].intro}</p>
+            <h3 className="text-2xl text-white">{careMap[care].title} skin</h3>
+            <p className="mt-3 text-sm leading-relaxed text-white/90">{careMap[care].intro}</p>
             <p className="mt-5 text-xs uppercase tracking-widest text-white/75">Ingredients to look for</p>
-            <div className="mt-2 flex flex-wrap gap-2">{CONCERN_CARE[care].ingredients.map((i) => <span key={i} className="rounded-full bg-white/20 px-3 py-1 text-xs">{i}</span>)}</div>
+            <div className="mt-2 flex flex-wrap gap-2">{careMap[care].ingredients.map((i) => <span key={i} className="rounded-full bg-white/20 px-3 py-1 text-xs">{i}</span>)}</div>
           </div>
-          <div className="card card-pad"><h4 className="text-lg">Do</h4><ul className="mt-3 space-y-2 text-sm">{CONCERN_CARE[care].do.map((d) => <li key={d} className="flex gap-2"><CheckIcon width={18} height={18} className="shrink-0 text-rose" />{d}</li>)}</ul></div>
-          <div className="card card-pad"><h4 className="text-lg">Avoid</h4><ul className="mt-3 space-y-2 text-sm">{CONCERN_CARE[care].avoid.map((d) => <li key={d} className="flex gap-2"><span className="shrink-0 text-cocoa-soft">✕</span>{d}</li>)}</ul></div>
+          <div className="card card-pad"><h4 className="text-lg">Do</h4><ul className="mt-3 space-y-2 text-sm">{careMap[care].do.map((d) => <li key={d} className="flex gap-2"><CheckIcon width={18} height={18} className="shrink-0 text-rose" />{d}</li>)}</ul></div>
+          <div className="card card-pad"><h4 className="text-lg">Avoid</h4><ul className="mt-3 space-y-2 text-sm">{careMap[care].avoid.map((d) => <li key={d} className="flex gap-2"><span className="shrink-0 text-cocoa-soft">✕</span>{d}</li>)}</ul></div>
         </div>
         <p className="mt-4 text-xs text-cocoa-soft">For painful, cystic or persistent acne, or skin that stays irritated, please see a dermatologist.</p>
       </div>
 
-      <ConflictChecker />
+      <ConflictChecker rules={conflictRules} />
     </div>
   );
 }
@@ -296,7 +306,7 @@ function WeatherTips() {
 
 type Item = { id: number; name: string; text: string; when: "AM" | "PM" | "Both" };
 
-function ConflictChecker() {
+function ConflictChecker({ rules }: { rules: typeof CONFLICTS }) {
   const [items, setItems] = useState<Item[]>([]);
   const [name, setName] = useState("");
   const [text, setText] = useState("");
@@ -310,14 +320,14 @@ function ConflictChecker() {
     const out: { a: string; b: string; level: string; why: string; fix: string; slot: string; products: string }[] = [];
     for (const slot of ["AM", "PM"] as const) {
       const inSlot = detected.filter((d) => d.when === slot || d.when === "Both");
-      for (const c of CONFLICTS) {
+      for (const c of rules) {
         const pa = inSlot.filter((d) => d.actives.includes(c.a));
         const pb = inSlot.filter((d) => d.actives.includes(c.b));
         if (pa.length && pb.length) out.push({ ...c, slot, products: [...new Set([...pa, ...pb].map((p) => p.name))].join(" + ") });
       }
     }
     return out;
-  }, [detected]);
+  }, [detected, rules]);
 
   function add(e: React.FormEvent) {
     e.preventDefault();

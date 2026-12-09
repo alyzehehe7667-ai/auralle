@@ -52,6 +52,20 @@ export function ColorStudio() {
   const [tone, setTone] = useState<ToneInfo | null>(null);
   const [quiz, setQuiz] = useState<Quiz>({});
   const [loaded, setLoaded] = useState(false);
+  const [seasonsMap, setSeasonsMap] = useState(SEASONS);
+  const [faceMap, setFaceMap] = useState(FACE_SHAPES);
+  const [occasionsMap, setOccasionsMap] = useState(OCCASIONS);
+  const [tutorialsMap, setTutorialsMap] = useState(TUTORIALS);
+
+  useEffect(() => {
+    fetch("/api/content").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const cs = d?.content?.color_studio;
+      if (cs?.seasons) setSeasonsMap({ ...SEASONS, ...cs.seasons });
+      if (cs?.faceShapes) setFaceMap({ ...FACE_SHAPES, ...cs.faceShapes });
+      if (cs?.occasions) setOccasionsMap({ ...OCCASIONS, ...cs.occasions });
+      if (cs?.tutorials) setTutorialsMap({ ...TUTORIALS, ...cs.tutorials });
+    }).catch(() => {});
+  }, []);
 
   // Load tone from the latest scan (account first, then this device)
   useEffect(() => {
@@ -95,20 +109,20 @@ export function ColorStudio() {
         ]}
       />
       {tab === "analysis" && (
-        <Analysis loaded={loaded} tone={tone} setTone={setTone} quiz={quiz} setQuiz={setQuiz} undertone={undertone} season={season} />
+        <Analysis loaded={loaded} tone={tone} setTone={setTone} quiz={quiz} setQuiz={setQuiz} undertone={undertone} season={season} seasonsMap={seasonsMap} />
       )}
       {tab === "foundation" && <Foundation tone={tone} onScan={() => setTab("analysis")} />}
       {tab === "international" && <InternationalMakeup tone={tone} />}
       {tab === "tryon" && <TryOn season={season} />}
-      {tab === "face" && <FaceGuide detected={(tone?.faceShape as FaceShape) ?? null} />}
-      {tab === "occasion" && <Occasions season={season} />}
-      {tab === "tutorials" && <Tutorials />}
+      {tab === "face" && <FaceGuide detected={(tone?.faceShape as FaceShape) ?? null} faceMap={faceMap} />}
+      {tab === "occasion" && <Occasions season={season} occasionsMap={occasionsMap} seasonsMap={seasonsMap} />}
+      {tab === "tutorials" && <Tutorials tutorialsMap={tutorialsMap} />}
     </div>
   );
 }
 
-function Analysis({ loaded, tone, setTone, quiz, setQuiz, undertone, season }: {
-  loaded: boolean; tone: ToneInfo | null; setTone: (t: ToneInfo) => void; quiz: Quiz; setQuiz: (q: Quiz) => void; undertone: Undertone | null; season: keyof typeof SEASONS | null;
+function Analysis({ loaded, tone, setTone, quiz, setQuiz, undertone, season, seasonsMap }: {
+  loaded: boolean; tone: ToneInfo | null; setTone: (t: ToneInfo) => void; quiz: Quiz; setQuiz: (q: Quiz) => void; undertone: Undertone | null; season: keyof typeof SEASONS | null; seasonsMap: typeof SEASONS;
 }) {
   const { consent, give } = useProcessingConsent();
   const [scanning, setScanning] = useState(false);
@@ -135,7 +149,7 @@ function Analysis({ loaded, tone, setTone, quiz, setQuiz, undertone, season }: {
   async function saveLook() {
     if (!season) return;
     try {
-      const S = SEASONS[season];
+      const S = seasonsMap[season];
       await api("/api/saved", { method: "POST", body: JSON.stringify({ kind: "look", source: "look", label: `${season} palette`, data: { season, undertone: undertone ?? "", lip: S.lipstick[0].hex, lipName: S.lipstick[0].name, blush: S.blush[0].hex, blushName: S.blush[0].name } }) });
       setSaved("Saved to My Glow.");
     } catch (e) {
@@ -204,14 +218,14 @@ function Analysis({ loaded, tone, setTone, quiz, setQuiz, undertone, season }: {
       {!tone || !quiz.contrast || !undertone ? (
         <EmptyState kind="palette" title="Your palette will appear here" body="Measure your skin tone and answer the undertone questions (including contrast) to see your seasonal palette, clothing colours and makeup shades." />
       ) : season ? (
-        <SeasonResult season={season} undertone={undertone} onSave={user ? saveLook : undefined} saved={saved} />
+        <SeasonResult season={season} undertone={undertone} seasonsMap={seasonsMap} onSave={user ? saveLook : undefined} saved={saved} />
       ) : null}
     </div>
   );
 }
 
-function SeasonResult({ season, undertone, onSave, saved }: { season: keyof typeof SEASONS; undertone: Undertone; onSave?: () => void; saved: string | null }) {
-  const S = SEASONS[season];
+function SeasonResult({ season, undertone, seasonsMap, onSave, saved }: { season: keyof typeof SEASONS; undertone: Undertone; seasonsMap: typeof SEASONS; onSave?: () => void; saved: string | null }) {
+  const S = seasonsMap[season];
   return (
     <div className="space-y-6 animate-fade-up">
       <div className="overflow-hidden rounded-4xl shadow-soft">
@@ -331,9 +345,9 @@ function Foundation({ tone, onScan }: { tone: ToneInfo | null; onScan: () => voi
   );
 }
 
-function FaceGuide({ detected }: { detected: FaceShape | null }) {
+function FaceGuide({ detected, faceMap }: { detected: FaceShape | null; faceMap: typeof FACE_SHAPES }) {
   const [shape, setShape] = useState<FaceShape>(detected ?? "Oval");
-  const g = FACE_SHAPES[shape];
+  const g = faceMap[shape];
   return (
     <div className="space-y-6">
       <div className="card card-pad">
@@ -357,10 +371,10 @@ function FaceGuide({ detected }: { detected: FaceShape | null }) {
   );
 }
 
-function Occasions({ season }: { season: keyof typeof SEASONS | null }) {
+function Occasions({ season, occasionsMap, seasonsMap }: { season: keyof typeof SEASONS | null; occasionsMap: typeof OCCASIONS; seasonsMap: typeof SEASONS }) {
   const [occ, setOcc] = useState<OccasionKey>("everyday");
-  const o = OCCASIONS[occ];
-  const S = season ? SEASONS[season] : null;
+  const o = occasionsMap[occ];
+  const S = season ? seasonsMap[season] : null;
   const picks = useMemo(() => {
     if (!S) return null;
     const idx = { everyday: 0, university: 0, party: 2, wedding: 3 }[occ] % S.lipstick.length;
@@ -368,7 +382,7 @@ function Occasions({ season }: { season: keyof typeof SEASONS | null }) {
   }, [S, occ]);
   return (
     <div className="space-y-6">
-      <Tabs<OccasionKey> value={occ} onChange={setOcc} items={(Object.keys(OCCASIONS) as OccasionKey[]).map((k) => ({ v: k, label: OCCASIONS[k].title }))} />
+      <Tabs<OccasionKey> value={occ} onChange={setOcc} items={(Object.keys(occasionsMap) as OccasionKey[]).map((k) => ({ v: k, label: occasionsMap[k].title }))} />
       <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
         <div className="card card-pad">
           <h2 className="text-3xl font-semibold">{o.title} look</h2>
@@ -397,23 +411,23 @@ function Occasions({ season }: { season: keyof typeof SEASONS | null }) {
   );
 }
 
-function Tutorials() {
+function Tutorials({ tutorialsMap }: { tutorialsMap: typeof TUTORIALS }) {
   const [open, setOpen] = useState<TutorialKey>("beginner");
   return (
     <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
       <div className="grid gap-3">
-        {(Object.keys(TUTORIALS) as TutorialKey[]).map((k) => (
+        {(Object.keys(tutorialsMap) as TutorialKey[]).map((k) => (
           <button key={k} onClick={() => setOpen(k)} className={`card flex items-center justify-between p-5 text-left transition ${open === k ? "border-rose ring-2 ring-rose-light" : "hover:shadow-glow"}`}>
-            <span><span className="block font-display text-xl">{TUTORIALS[k].title}</span><span className="text-xs text-cocoa-soft">{TUTORIALS[k].steps.length} steps · {TUTORIALS[k].duration}</span></span>
+            <span><span className="block font-display text-xl">{tutorialsMap[k].title}</span><span className="text-xs text-cocoa-soft">{tutorialsMap[k].steps.length} steps · {tutorialsMap[k].duration}</span></span>
             <span className={`h-3 w-3 rounded-full ${open === k ? "bg-rose" : "bg-rose-light"}`} />
           </button>
         ))}
       </div>
       <div className="card card-pad">
         <p className="eyebrow">Tutorial</p>
-        <h2 className="mt-1 text-3xl font-semibold">{TUTORIALS[open].title}</h2>
+        <h2 className="mt-1 text-3xl font-semibold">{tutorialsMap[open].title}</h2>
         <ol className="mt-6 space-y-4">
-          {TUTORIALS[open].steps.map((s, i) => (
+          {tutorialsMap[open].steps.map((s, i) => (
             <li key={s} className="flex gap-4 rounded-2xl bg-cream p-4"><span className="font-display text-2xl leading-none text-rose">{String(i + 1).padStart(2, "0")}</span><span className="text-sm leading-relaxed">{s}</span></li>
           ))}
         </ol>

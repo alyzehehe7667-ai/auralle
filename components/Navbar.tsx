@@ -58,7 +58,7 @@ export function Navbar() {
             ))}
           </ul>
           <div className="flex items-center gap-2">
-            {user?.role === "admin" && (
+            {(user?.isAdmin || user?.role === "admin") && (
               <Link href="/admin" className={`hidden rounded-full px-3 py-1.5 text-xs font-semibold transition lg:inline-flex ${isActive(path, "/admin") ? "bg-rose text-white" : "bg-blush text-rose hover:bg-rose-light"}`}>
                 Admin
               </Link>
@@ -90,7 +90,7 @@ export function Navbar() {
                   <span><span className="block font-medium">{m.label}</span><span className="text-xs text-cocoa-soft">{m.desc}</span></span>
                 </Link>
               ))}
-              {user?.role === "admin" && (
+              {(user?.isAdmin || user?.role === "admin") && (
                 <Link href="/admin" className="card flex items-center gap-4 border-rose/40 p-4">
                   <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose text-white font-display text-lg">A</span>
                   <span><span className="block font-medium text-rose">Admin Dashboard</span><span className="text-xs text-cocoa-soft">Manage datasets, products &amp; users</span></span>

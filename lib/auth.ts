@@ -7,7 +7,7 @@ import { query, dbConfigured } from "./db";
 export const SESSION_COOKIE = "auralle_session";
 const SESSION_DAYS = 30;
 
-export type SessionUser = { id: string; email: string; name: string; role: "user" | "admin" };
+export type SessionUser = { id: string; email: string; name: string; role: "user" | "admin"; status: "active" | "suspended" };
 
 const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 
@@ -47,9 +47,11 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const rows = await query<SessionUser>(
-    `SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.name, u.role, u.status FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.id = $1 AND s.expires_at > now()`,
     [sha256(token)]
   );
-  return rows[0] ?? null;
+  const user = rows[0] ?? null;
+  if (!user || user.status !== "active") return null;
+  return user;
 }

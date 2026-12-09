@@ -10,7 +10,7 @@ import { textOn } from "@/lib/color";
 
 type Scan = StoredScan & { id: number };
 type Entry = { id: number; entry_date: string; skin_feel: string | null; notes: string };
-type Photo = { id: number; kind: "before" | "after" | "progress"; note: string | null; taken_on: string };
+type Photo = { id: number; kind: "before" | "after" | "progress"; note: string | null; taken_on: string; admin_consent?: boolean; admin_consent_at?: string | null };
 type Saved = { id: number; kind: "product" | "look" | "wishlist" | "routine"; source: string; ref_id: number | null; label: string; data: Record<string, string | number | null> };
 
 const fmt = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -205,6 +205,7 @@ function Photos() {
   const [err, setErr] = useState<string | null>(null);
   const [pair, setPair] = useState<{ before?: number; after?: number }>({});
   const [split, setSplit] = useState(50);
+  const [shareAdmin, setShareAdmin] = useState(false);
 
   const load = useCallback(() => api<{ photos: Photo[] }>("/api/photos").then((d) => {
     setPhotos(d.photos);
@@ -226,14 +227,21 @@ function Photos() {
       const fd = new FormData();
       fd.append("photo", new File([blob], "photo.jpg", { type: "image/jpeg" }));
       fd.append("kind", kind);
+      fd.append("admin_consent", String(shareAdmin));
       const res = await fetch("/api/photos", { method: "POST", body: fd });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Upload failed.");
+      setShareAdmin(false);
       load();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   async function del(id: number) {
     if (!confirm("Delete this photo permanently?")) return;
     await api(`/api/photos/${id}`, { method: "DELETE" }).catch(() => {});
+    load();
+  }
+  async function toggleAdminConsent(p: Photo) {
+    const next = !p.admin_consent;
+    await api(`/api/photos/${p.id}`, { method: "PATCH", body: JSON.stringify({ admin_consent: next }) }).catch(() => {});
     load();
   }
 
@@ -250,12 +258,18 @@ function Photos() {
   const after = photos.filter((p) => p.kind !== "before");
   return (
     <div className="space-y-6">
-      <div className="card card-pad flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div><h2 className="text-2xl font-semibold">Add a photo</h2><p className="text-sm text-cocoa-soft">Private to you. Same light and angle gives the fairest comparison.</p></div>
-        <div className="flex items-center gap-2">
-          {(["before", "after"] as const).map((k) => <button key={k} className={kind === k ? "chip-on capitalize" : "chip-off capitalize"} onClick={() => setKind(k)}>{k}</button>)}
-          <label className={`btn-primary cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}><UploadIcon width={16} height={16} /> {busy ? "Uploading…" : "Upload"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={upload} /></label>
+      <div className="card card-pad space-y-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div><h2 className="text-2xl font-semibold">Add a photo</h2><p className="text-sm text-cocoa-soft">Private to you by default. Same light and angle gives the fairest comparison.</p></div>
+          <div className="flex items-center gap-2">
+            {(["before", "after"] as const).map((k) => <button key={k} className={kind === k ? "chip-on capitalize" : "chip-off capitalize"} onClick={() => setKind(k)}>{k}</button>)}
+            <label className={`btn-primary cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}><UploadIcon width={16} height={16} /> {busy ? "Uploading…" : "Upload"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={upload} /></label>
+          </div>
         </div>
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-rose-light/60 bg-cream/70 px-3.5 py-2.5 text-xs text-cocoa-soft">
+          <input type="checkbox" checked={shareAdmin} onChange={(e) => setShareAdmin(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#AD456F]" />
+          <span>I agree to share this selected photo with Auralle&apos;s administrator for platform support and management purposes.</span>
+        </label>
       </div>
       {err && <Notice tone="error">{err}</Notice>}
       {photos.length === 0 ? <EmptyState kind="photos" title="No photos yet" body="Upload a “before” photo now and an “after” photo in a few weeks to see your progress." /> : (
@@ -286,6 +300,12 @@ function Photos() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/photos/${p.id}`} alt={`${p.kind} photo`} className="aspect-square w-full rounded-2xl border border-rose-light/40 object-cover" loading="lazy" />
                 <div className="flex items-center justify-between px-1 pt-2.5 text-xs"><span><span className="font-medium capitalize text-rose">{p.kind}</span><span className="block text-cocoa-soft">{fmt(p.taken_on)}</span></span><button onClick={() => del(p.id)} aria-label="Delete photo" className="text-cocoa-soft hover:text-rose"><TrashIcon width={17} height={17} /></button></div>
+                <div className="mt-2 flex items-center justify-between border-t border-rose-light/40 px-1 pt-2 text-[11px]">
+                  <span className={`rounded-full px-2 py-0.5 font-medium ${p.admin_consent ? "bg-blush text-rose" : "bg-cream text-cocoa-soft"}`}>{p.admin_consent ? "Shared with admin" : "Private"}</span>
+                  <button type="button" onClick={() => toggleAdminConsent(p)} className="text-rose underline hover:opacity-80">
+                    {p.admin_consent ? "Withdraw sharing" : "Share with admin"}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

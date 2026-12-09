@@ -27,6 +27,7 @@ export function ScanFlow() {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [photoSave, setPhotoSave] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [shareWithAdmin, setShareWithAdmin] = useState(false);
   const [photoConsent, setPhotoConsent] = useState<boolean | null>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
 
@@ -135,6 +136,7 @@ export function ScanFlow() {
       fd.append("photo", new File([blob], "scan.jpg", { type: "image/jpeg" }));
       fd.append("kind", "progress");
       fd.append("note", "Saved from Skin Scan");
+      fd.append("admin_consent", String(shareWithAdmin));
       const res = await fetch("/api/photos", { method: "POST", body: fd });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Upload failed");
       setPhotoSave("saved");
@@ -326,9 +328,17 @@ export function ScanFlow() {
               )}
               {user && metrics && (
                 photoConsent ? (
-                  <button className="btn-ghost" onClick={savePhoto} disabled={photoSave === "saving" || photoSave === "saved"}>
-                    {photoSave === "saved" ? "Photo saved" : photoSave === "saving" ? "Saving photo…" : photoSave === "error" ? "Retry saving photo" : "Also save photo (private)"}
-                  </button>
+                  <div className="flex flex-col items-start gap-2 sm:items-end">
+                    <button className="btn-ghost" onClick={savePhoto} disabled={photoSave === "saving" || photoSave === "saved"}>
+                      {photoSave === "saved" ? "Photo saved" : photoSave === "saving" ? "Saving photo…" : photoSave === "error" ? "Retry saving photo" : shareWithAdmin ? "Save photo (shared with admin)" : "Also save photo (private)"}
+                    </button>
+                    {photoSave !== "saved" && (
+                      <label className="flex max-w-xs cursor-pointer items-start gap-2 text-[11px] leading-snug text-cocoa-soft">
+                        <input type="checkbox" checked={shareWithAdmin} onChange={(e) => setShareWithAdmin(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#AD456F]" />
+                        <span>I agree to share this selected photo with Auralle&apos;s administrator for platform support and management purposes.</span>
+                      </label>
+                    )}
+                  </div>
                 ) : (
                   <Link href="/profile#privacy" className="btn-ghost">Enable photo saving</Link>
                 )
