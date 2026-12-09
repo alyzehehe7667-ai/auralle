@@ -57,6 +57,8 @@ export const LEFT_UNDER_EYE = [133, 155, 154, 153, 145, 144, 163, 7, 33, 111, 11
 export const RIGHT_UNDER_EYE = [362, 382, 381, 380, 374, 373, 390, 249, 263, 340, 346, 347, 348, 349, 350, 357];
 export const LEFT_BROW = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46];
 export const RIGHT_BROW = [300, 293, 334, 296, 336, 285, 295, 282, 283, 276];
+export const LEFT_NOSTRIL = [240, 99, 238, 241, 125, 242, 141, 97, 98];
+export const RIGHT_NOSTRIL = [460, 328, 458, 461, 354, 462, 370, 326, 327];
 export const LEFT_CHEEK = 205; // image-left cheek centre
 export const RIGHT_CHEEK = 425;
 

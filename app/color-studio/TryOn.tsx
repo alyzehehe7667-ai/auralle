@@ -8,10 +8,12 @@ import { Notice, SwatchDot } from "@/components/ui";
 import { CameraIcon, UploadIcon } from "@/components/icons";
 import { useUser } from "@/components/UserProvider";
 import { api } from "@/lib/client";
-import { paintFullMakeup, type LM, type MakeupState } from "./tryon-renderer";
+import { LandmarkSmoother } from "./one-euro-filter";
+import { paintFullMakeup, sampleFaceLighting, type LightingSample, type LM, type MakeupState } from "./tryon-renderer";
 
 type ToneInput = { hex: string; lab: Lab; undertone: Undertone } | null;
 type CatTab = "face" | "cheeks" | "eyes" | "brows" | "lips";
+type PresetId = "natural" | "soft_glam" | "glam";
 type Swatch = { name: string; hex: string; brand?: string };
 
 const FALLBACK_FOUNDATIONS: Swatch[] = [
@@ -76,10 +78,15 @@ function dedupeSwatches(list: Swatch[]) {
   });
 }
 
-function makeDefaultLook(season: Season | null, tone: ToneInput, foundationPick?: Swatch): MakeupState {
-  const lip = season ? SEASONS[season].lipstick[0] : ALL_LIPS[0];
-  const blush = season ? SEASONS[season].blush[0] : ALL_BLUSH[0];
-  const shadow = season ? SEASONS[season].eyeshadow[0] : ALL_SHADOW[0];
+function buildPresetLook(preset: PresetId, season: Season | null, tone: ToneInput, foundationPick?: Swatch): MakeupState {
+  const lipIdx = preset === "glam" ? 2 : preset === "soft_glam" ? 1 : 0;
+  const seasonLips = season ? SEASONS[season].lipstick : ALL_LIPS;
+  const seasonBlush = season ? SEASONS[season].blush : ALL_BLUSH;
+  const seasonShadow = season ? SEASONS[season].eyeshadow : ALL_SHADOW;
+
+  const lip = seasonLips[lipIdx % seasonLips.length] ?? ALL_LIPS[0];
+  const blush = seasonBlush[(preset === "glam" ? 1 : 0) % seasonBlush.length] ?? ALL_BLUSH[0];
+  const shadow = seasonShadow[(preset === "glam" ? 1 : 0) % seasonShadow.length] ?? ALL_SHADOW[0];
   const fnd = foundationPick ?? (tone ? { name: "Your Skin Match", hex: tone.hex } : FALLBACK_FOUNDATIONS[1]);
   const highlight = tone?.undertone === "cool" ? HIGHLIGHT_SHADES[0] : tone?.undertone === "warm" ? HIGHLIGHT_SHADES[1] : HIGHLIGHT_SHADES[2];
   const contour = tone?.undertone === "cool" ? CONTOUR_SHADES[0] : CONTOUR_SHADES[1];
@@ -93,17 +100,51 @@ function makeDefaultLook(season: Season | null, tone: ToneInput, foundationPick?
       : CONCEALER_SHADES[4]
     : CONCEALER_SHADES[1];
 
+  if (preset === "natural") {
+    return {
+      foundation: { hex: fnd.hex, name: fnd.name, alpha: 0.2, finish: "natural" },
+      concealer: { hex: concealer.hex, name: concealer.name, alpha: 0.18 },
+      contour: { hex: contour.hex, name: contour.name, alpha: 0.14 },
+      highlighter: { hex: highlight.hex, name: highlight.name, alpha: 0.18 },
+      blush: { hex: blush.hex, name: blush.name, alpha: 0.24, finish: "matte" },
+      eyeshadow: { hex: shadow.hex, name: shadow.name, alpha: 0.18, finish: "matte" },
+      eyeliner: { hex: LINER_SHADES[1].hex, name: LINER_SHADES[1].name, alpha: 0.24, wing: false },
+      mascara: { alpha: 0.25 },
+      brows: { hex: BROW_SHADES[2].hex, name: BROW_SHADES[2].name, alpha: 0.22 },
+      lips: { hex: lip.hex, name: lip.name, alpha: 0.34, finish: "glossy", liner: false, linerHex: lip.hex },
+      softGlow: { enabled: false, alpha: 0.28 },
+    };
+  }
+
+  if (preset === "soft_glam") {
+    return {
+      foundation: { hex: fnd.hex, name: fnd.name, alpha: 0.28, finish: "dewy" },
+      concealer: { hex: concealer.hex, name: concealer.name, alpha: 0.26 },
+      contour: { hex: contour.hex, name: contour.name, alpha: 0.24 },
+      highlighter: { hex: highlight.hex, name: highlight.name, alpha: 0.3 },
+      blush: { hex: blush.hex, name: blush.name, alpha: 0.32, finish: "shimmer" },
+      eyeshadow: { hex: shadow.hex, name: shadow.name, alpha: 0.32, finish: "shimmer" },
+      eyeliner: { hex: LINER_SHADES[1].hex, name: LINER_SHADES[1].name, alpha: 0.38, wing: false },
+      mascara: { alpha: 0.36 },
+      brows: { hex: BROW_SHADES[1].hex, name: BROW_SHADES[1].name, alpha: 0.28 },
+      lips: { hex: lip.hex, name: lip.name, alpha: 0.44, finish: "glossy", liner: true, linerHex: lip.hex },
+      softGlow: { enabled: true, alpha: 0.3 },
+    };
+  }
+
+  // Glam
   return {
-    foundation: { hex: fnd.hex, name: fnd.name, alpha: 0.3, finish: "natural" },
-    concealer: { hex: concealer.hex, name: concealer.name, alpha: 0.25 },
-    contour: { hex: contour.hex, name: contour.name, alpha: 0.22 },
-    highlighter: { hex: highlight.hex, name: highlight.name, alpha: 0.28 },
-    blush: { hex: blush.hex, name: blush.name, alpha: 0.34, finish: "matte" },
-    eyeshadow: { hex: shadow.hex, name: shadow.name, alpha: 0.32, finish: "shimmer" },
-    eyeliner: { hex: LINER_SHADES[0].hex, name: LINER_SHADES[0].name, alpha: 0.45, wing: false },
-    mascara: { alpha: 0.35 },
-    brows: { hex: BROW_SHADES[1].hex, name: BROW_SHADES[1].name, alpha: 0.28 },
-    lips: { hex: lip.hex, name: lip.name, alpha: 0.55, finish: "glossy", liner: false, linerHex: lip.hex },
+    foundation: { hex: fnd.hex, name: fnd.name, alpha: 0.36, finish: "matte" },
+    concealer: { hex: concealer.hex, name: concealer.name, alpha: 0.34 },
+    contour: { hex: contour.hex, name: contour.name, alpha: 0.36 },
+    highlighter: { hex: highlight.hex, name: highlight.name, alpha: 0.42 },
+    blush: { hex: blush.hex, name: blush.name, alpha: 0.38, finish: "shimmer" },
+    eyeshadow: { hex: shadow.hex, name: shadow.name, alpha: 0.46, finish: "shimmer" },
+    eyeliner: { hex: LINER_SHADES[0].hex, name: LINER_SHADES[0].name, alpha: 0.52, wing: true },
+    mascara: { alpha: 0.48 },
+    brows: { hex: BROW_SHADES[1].hex, name: BROW_SHADES[1].name, alpha: 0.36 },
+    lips: { hex: lip.hex, name: lip.name, alpha: 0.58, finish: "matte", liner: true, linerHex: lip.hex },
+    softGlow: { enabled: true, alpha: 0.32 },
   };
 }
 
@@ -119,10 +160,11 @@ function makeBareLook(current: MakeupState): MakeupState {
     mascara: { alpha: 0 },
     brows: { ...current.brows, alpha: 0 },
     lips: { ...current.lips, alpha: 0, liner: false },
+    softGlow: { ...current.softGlow, enabled: false },
   };
 }
 
-/** Full-face live & photo virtual makeup try-on (runs 100% locally in the browser). */
+/** Realistic, skin-texture-preserving virtual makeup try-on (runs 100% locally in the browser). */
 export function TryOn({ season, tone = null }: { season: Season | null; tone?: ToneInput }) {
   const { consent, give } = useProcessingConsent();
   const { user } = useUser();
@@ -131,9 +173,13 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number>(0);
-  const photoRef = useRef<{ canvas: HTMLCanvasElement; lm: LM } | null>(null);
+  const smootherRef = useRef(new LandmarkSmoother(1.6, 0.02, 1.0));
+  const lightingRef = useRef<LightingSample>({ avgL: 160, gain: 1, skinRgb: [205, 165, 140] });
+  const frameCountRef = useRef(0);
+  const photoRef = useRef<{ canvas: HTMLCanvasElement; lm: LM; lighting: LightingSample } | null>(null);
 
   const [cat, setCat] = useState<CatTab>("face");
+  const [activePreset, setActivePreset] = useState<PresetId | null>("natural");
   const [running, setRunning] = useState(false);
   const [photoMode, setPhotoMode] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -144,7 +190,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
   const [saved, setSaved] = useState<string | null>(null);
   const [dbFoundations, setDbFoundations] = useState<Swatch[]>([]);
 
-  const [look, setLook] = useState<MakeupState>(() => makeDefaultLook(season, tone));
+  const [look, setLook] = useState<MakeupState>(() => buildPresetLook("natural", season, tone));
   const lookRef = useRef(look);
   const compareRef = useRef({ on: false, pct: 50 });
 
@@ -202,7 +248,15 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
   }, [season]);
 
   const drawFrame = useCallback(
-    (ctx: CanvasRenderingContext2D, source: HTMLCanvasElement | HTMLVideoElement, lm: LM | null, w: number, h: number, mirror: boolean) => {
+    (
+      ctx: CanvasRenderingContext2D,
+      source: HTMLCanvasElement | HTMLVideoElement,
+      lm: LM | null,
+      w: number,
+      h: number,
+      mirror: boolean,
+      lighting: LightingSample
+    ) => {
       ctx.save();
       if (mirror) {
         ctx.translate(w, 0);
@@ -212,23 +266,22 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
 
       if (lm) {
         if (compareRef.current.on) {
-          // Left side = Before (original), Right side = After (with makeup)
+          // Left side = Before (untouched), Right side = After (makeup + optional Soft Glow)
           const visualSplitX = (compareRef.current.pct / 100) * w;
           const clipStartX = mirror ? 0 : visualSplitX;
-          const clipWidth = mirror ? w - visualSplitX : w - visualSplitX;
+          const clipWidth = w - visualSplitX;
           ctx.save();
           ctx.beginPath();
           ctx.rect(clipStartX, 0, clipWidth, h);
           ctx.clip();
-          paintFullMakeup(ctx, lm, w, h, lookRef.current);
+          paintFullMakeup(ctx, lm, w, h, lookRef.current, lighting);
           ctx.restore();
         } else {
-          paintFullMakeup(ctx, lm, w, h, lookRef.current);
+          paintFullMakeup(ctx, lm, w, h, lookRef.current, lighting);
         }
       }
       ctx.restore();
 
-      // Draw crisp divider line in screen coordinates when comparing
       if (compareRef.current.on) {
         const lineX = (compareRef.current.pct / 100) * w;
         ctx.save();
@@ -251,7 +304,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
     c.width = p.canvas.width;
     c.height = p.canvas.height;
     const ctx = c.getContext("2d")!;
-    drawFrame(ctx, p.canvas, p.lm, c.width, c.height, false);
+    drawFrame(ctx, p.canvas, p.lm, c.width, c.height, false, p.lighting);
   }, [drawFrame]);
 
   useEffect(() => {
@@ -264,6 +317,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
     cancelAnimationFrame(rafRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    smootherRef.current.reset();
     setRunning(false);
   }, []);
   useEffect(() => stop, [stop]);
@@ -284,14 +338,17 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
         i.onerror = rej;
         i.src = url;
       });
-      const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+      const scale = Math.min(1, 880 / Math.max(img.naturalWidth, img.naturalHeight));
       const off = document.createElement("canvas");
       off.width = Math.round(img.naturalWidth * scale);
       off.height = Math.round(img.naturalHeight * scale);
-      off.getContext("2d")!.drawImage(img, 0, 0, off.width, off.height);
+      const offCtx = off.getContext("2d", { willReadFrequently: true })!;
+      offCtx.drawImage(img, 0, 0, off.width, off.height);
       URL.revokeObjectURL(url);
       const m = await analyzeImage(off);
-      photoRef.current = { canvas: off, lm: m.landmarks as unknown as LM };
+      const lm = m.landmarks as unknown as LM;
+      const lighting = sampleFaceLighting(offCtx, lm, off.width, off.height);
+      photoRef.current = { canvas: off, lm, lighting };
       setPhotoMode(true);
       setFaceFound(true);
       setStatus(null);
@@ -309,15 +366,17 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
   async function start() {
     setPhotoMode(false);
     setError(null);
-    setStatus("Loading face tracking…");
+    setStatus("Loading 478-point face tracking…");
     try {
       const landmarker = await getLandmarker("VIDEO");
       const mobile = typeof window !== "undefined" && window.innerWidth < 768;
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: mobile ? 640 : 960 }, height: { ideal: mobile ? 480 : 720 } },
+        video: { facingMode: "user", width: { ideal: mobile ? 640 : 860 }, height: { ideal: mobile ? 480 : 640 } },
         audio: false,
       });
       streamRef.current = stream;
+      smootherRef.current.reset();
+      frameCountRef.current = 0;
       const v = videoRef.current!;
       v.srcObject = stream;
       await v.play();
@@ -333,11 +392,25 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
             c.width = v.videoWidth;
             c.height = v.videoHeight;
           }
-          const ctx = c.getContext("2d")!;
-          const res = landmarker.detectForVideo(v, performance.now());
-          const lm = (res.faceLandmarks?.[0] as unknown as LM) ?? null;
-          setFaceFound(Boolean(lm));
-          drawFrame(ctx, v, lm, c.width, c.height, true);
+          const ctx = c.getContext("2d", { willReadFrequently: true })!;
+          const now = performance.now();
+          const res = landmarker.detectForVideo(v, now);
+          const rawLm = (res.faceLandmarks?.[0] as unknown as LM) ?? null;
+          setFaceFound(Boolean(rawLm));
+          const smoothedLm = rawLm ? smootherRef.current.smooth(rawLm, now) : null;
+
+          // Sample room lighting every 10 frames on the raw video frame before makeup
+          if (smoothedLm && frameCountRef.current % 10 === 0) {
+            ctx.save();
+            ctx.translate(c.width, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(v, 0, 0, c.width, c.height);
+            lightingRef.current = sampleFaceLighting(ctx, smoothedLm, c.width, c.height);
+            ctx.restore();
+          }
+          frameCountRef.current++;
+
+          drawFrame(ctx, v, smoothedLm, c.width, c.height, true, lightingRef.current);
         }
         rafRef.current = requestAnimationFrame(loop);
       };
@@ -348,9 +421,19 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
       setError(
         (e as Error)?.name === "NotAllowedError"
           ? "Camera permission was blocked. Allow camera access in your browser, or upload a selfie instead."
-          : "The face tracking model or camera couldn't load right now. Check your connection and try again, or try uploading a selfie."
+          : "The face tracking model or camera couldn't load right now. Check your connection and try again, or upload a selfie."
       );
     }
+  }
+
+  function applyPreset(preset: PresetId) {
+    setActivePreset(preset);
+    setLook(buildPresetLook(preset, season, tone, dbFoundations[0]));
+  }
+
+  function updateLook(updater: (prev: MakeupState) => MakeupState) {
+    setActivePreset(null);
+    setLook(updater);
   }
 
   async function saveLook() {
@@ -363,7 +446,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
         look.eyeshadow.alpha > 0 ? `Eyes: ${look.eyeshadow.name}` : null,
         look.lips.alpha > 0 ? `Lips: ${look.lips.name} (${look.lips.finish})` : null,
       ].filter(Boolean);
-      const label = activeParts.length ? `Full Try-On: ${activeParts.slice(0, 3).join(" · ")}` : "Custom Virtual Try-On Look";
+      const label = activeParts.length ? `Try-On: ${activeParts.slice(0, 3).join(" · ")}` : "Custom Virtual Try-On Look";
       await api("/api/saved", {
         method: "POST",
         body: JSON.stringify({
@@ -391,7 +474,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
   }
 
   if (consent === null) return <div className="skeleton h-72" />;
-  if (!consent) return <ConsentScreen onAccept={give} purpose="show the full-face virtual makeup try-on in your browser" />;
+  if (!consent) return <ConsentScreen onAccept={give} purpose="show the live virtual makeup try-on in your browser" />;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
@@ -400,7 +483,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
         <div className={`relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-blush via-cream to-rose-light/60 ${running ? "ring-2 ring-rose/50" : ""}`}>
           <span className="animate-sparkle pointer-events-none absolute right-4 top-3 z-10 text-rose/60" aria-hidden>✦</span>
           <video ref={videoRef} playsInline muted className="hidden" />
-          <canvas ref={canvasRef} className={`h-full w-full object-contain ${running || photoMode ? "" : "hidden"}`} aria-label="Full virtual makeup try-on preview" />
+          <canvas ref={canvasRef} className={`h-full w-full object-contain ${running || photoMode ? "" : "hidden"}`} aria-label="Realistic virtual makeup try-on preview" />
 
           {compareOn && (running || photoMode) && (
             <>
@@ -415,9 +498,9 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
 
           {!running && !photoMode && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
-              <span className="animate-bob rounded-full bg-white/90 px-4 py-1 text-xs font-medium text-rose shadow-soft">Full Makeup Studio ✦</span>
+              <span className="animate-bob rounded-full bg-white/90 px-4 py-1 text-xs font-medium text-rose shadow-soft">Natural AR Beauty Mirror ✦</span>
               <p className="max-w-sm text-sm text-cocoa-soft">
-                Try foundation, concealer, contour, highlighter, blush, eyeshadow, eyeliner, brows, mascara and lips live or on a selfie. Photos stay 100% in your browser.
+                Soft, skin-texture-preserving virtual makeup powered by 478-point browser tracking. Photos never leave your device.
               </p>
               <div className="flex flex-wrap justify-center gap-2.5">
                 <button type="button" onClick={start} className="btn-primary" disabled={Boolean(status)}>
@@ -433,7 +516,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
 
           {running && !faceFound && (
             <p className="absolute inset-x-0 top-3 text-center text-xs font-medium text-white drop-shadow">
-              Looking for your face in good light…
+              Face not detected yet — face the light directly for best tracking…
             </p>
           )}
         </div>
@@ -500,12 +583,12 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
           </div>
         )}
         <p className="mt-3 text-xs text-cocoa-soft">
-          Runs privately on your device — photos are never uploaded. Virtual shades are an estimate and vary with real formulas and lighting.
+          100% in-browser with lighting adaptation and One Euro landmark smoothing. Virtual colours are an estimate and vary with real formulas and lighting.
         </p>
       </div>
 
-      {/* Right: Full Makeup Controls */}
-      <div className="card card-pad flex flex-col gap-5">
+      {/* Right: Presets, Soft Glow & Category Controls */}
+      <div className="card card-pad flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="eyebrow">Makeup Palette</p>
@@ -516,16 +599,69 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
             )}
           </div>
           <div className="flex gap-1.5">
+            <button type="button" className="btn-ghost btn-sm" onClick={() => applyPreset("natural")}>
+              Reset
+            </button>
             <button
               type="button"
               className="btn-ghost btn-sm"
-              onClick={() => setLook(makeDefaultLook(season, tone, dbFoundations[0]))}
+              onClick={() => {
+                setActivePreset(null);
+                setLook((prev) => makeBareLook(prev));
+              }}
             >
-              Reset
+              Bare face
             </button>
-            <button type="button" className="btn-ghost btn-sm" onClick={() => setLook((prev) => makeBareLook(prev))}>
-              Clear all
-            </button>
+          </div>
+        </div>
+
+        {/* One-tap Realistic Presets */}
+        <div className="space-y-2 rounded-2xl border border-rose-light/60 bg-cream/60 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-cocoa-soft">One-tap looks</span>
+            <div className="flex gap-1.5">
+              {(
+                [
+                  ["natural", "Natural"],
+                  ["soft_glam", "Soft Glam"],
+                  ["glam", "Glam"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => applyPreset(id)}
+                  className={activePreset === id ? "chip-on py-1 px-3 text-xs" : "chip-off py-1 px-3 text-xs"}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Optional Soft Glow toggle (no face reshaping) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rose-light/50 pt-2.5">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-cocoa">
+              <input
+                type="checkbox"
+                checked={look.softGlow.enabled}
+                onChange={(e) => updateLook((prev) => ({ ...prev, softGlow: { ...prev.softGlow, enabled: e.target.checked } }))}
+                className="h-3.5 w-3.5 accent-[#AD456F]"
+              />
+              <span className="font-medium">Soft Glow filter</span>
+              <span className="text-[11px] text-cocoa-soft">(skin glow only · no reshaping)</span>
+            </label>
+            {look.softGlow.enabled && (
+              <input
+                type="range"
+                min={10}
+                max={65}
+                value={Math.round(look.softGlow.alpha * 100)}
+                onChange={(e) => updateLook((prev) => ({ ...prev, softGlow: { ...prev.softGlow, alpha: Number(e.target.value) / 100 } }))}
+                className="w-24 accent-[#AD456F]"
+                aria-label="Soft Glow intensity"
+              />
+            )}
           </div>
         </div>
 
@@ -554,14 +690,13 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
         </div>
 
         {/* Category Panels */}
-        <div className="max-h-[430px] space-y-5 overflow-y-auto pr-1">
+        <div className="max-h-[380px] space-y-4 overflow-y-auto pr-1">
           {cat === "face" && (
             <>
-              {/* Foundation */}
               <div className="space-y-3 rounded-2xl bg-cream/70 p-4">
                 <div className="flex items-center justify-between">
                   <p className="label mb-0">
-                    Foundation {dbFoundations.length > 0 && <span className="normal-case tracking-normal text-rose">· matched from shades DB</span>}
+                    Foundation {dbFoundations.length > 0 && <span className="normal-case tracking-normal text-rose">· shades DB</span>}
                   </p>
                   <span className="text-xs text-cocoa-soft">{Math.round(look.foundation.alpha * 100)}%</span>
                 </div>
@@ -573,16 +708,16 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                       hex={s.hex}
                       size={32}
                       active={look.foundation.hex.toLowerCase() === s.hex.toLowerCase()}
-                      onClick={() => setLook({ ...look, foundation: { ...look.foundation, hex: s.hex, name: s.name, alpha: Math.max(0.25, look.foundation.alpha) } })}
+                      onClick={() => updateLook((prev) => ({ ...prev, foundation: { ...prev.foundation, hex: s.hex, name: s.name, alpha: Math.max(0.2, prev.foundation.alpha) } }))}
                     />
                   ))}
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={85}
+                  max={80}
                   value={Math.round(look.foundation.alpha * 100)}
-                  onChange={(e) => setLook({ ...look, foundation: { ...look.foundation, alpha: Number(e.target.value) / 100 } })}
+                  onChange={(e) => updateLook((prev) => ({ ...prev, foundation: { ...prev.foundation, alpha: Number(e.target.value) / 100 } }))}
                   className="w-full accent-[#AD456F]"
                   aria-label="Foundation coverage"
                 />
@@ -591,7 +726,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                     <button
                       key={f}
                       type="button"
-                      onClick={() => setLook({ ...look, foundation: { ...look.foundation, finish: f } })}
+                      onClick={() => updateLook((prev) => ({ ...prev, foundation: { ...prev.foundation, finish: f } }))}
                       className={look.foundation.finish === f ? "chip-on py-1 px-3 text-xs capitalize" : "chip-off py-1 px-3 text-xs capitalize"}
                     >
                       {f}
@@ -600,7 +735,6 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                 </div>
               </div>
 
-              {/* Concealer */}
               <div className="space-y-2.5 rounded-2xl bg-cream/70 p-4">
                 <div className="flex items-center justify-between">
                   <p className="label mb-0">Under-eye Concealer</p>
@@ -613,25 +747,24 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                       {...s}
                       size={30}
                       active={look.concealer.hex === s.hex}
-                      onClick={() => setLook({ ...look, concealer: { ...look.concealer, hex: s.hex, name: s.name, alpha: Math.max(0.2, look.concealer.alpha) } })}
+                      onClick={() => updateLook((prev) => ({ ...prev, concealer: { ...prev.concealer, hex: s.hex, name: s.name, alpha: Math.max(0.18, prev.concealer.alpha) } }))}
                     />
                   ))}
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={75}
+                  max={70}
                   value={Math.round(look.concealer.alpha * 100)}
-                  onChange={(e) => setLook({ ...look, concealer: { ...look.concealer, alpha: Number(e.target.value) / 100 } })}
+                  onChange={(e) => updateLook((prev) => ({ ...prev, concealer: { ...prev.concealer, alpha: Number(e.target.value) / 100 } }))}
                   className="w-full accent-[#AD456F]"
                   aria-label="Concealer intensity"
                 />
               </div>
 
-              {/* Contour */}
               <div className="space-y-2.5 rounded-2xl bg-cream/70 p-4">
                 <div className="flex items-center justify-between">
-                  <p className="label mb-0">Contour (Cheekbones, Nose &amp; Forehead)</p>
+                  <p className="label mb-0">Soft Contour</p>
                   <span className="text-xs text-cocoa-soft">{Math.round(look.contour.alpha * 100)}%</span>
                 </div>
                 <div className="flex flex-wrap gap-2.5">
@@ -641,22 +774,21 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                       {...s}
                       size={30}
                       active={look.contour.hex === s.hex}
-                      onClick={() => setLook({ ...look, contour: { ...look.contour, hex: s.hex, name: s.name, alpha: Math.max(0.2, look.contour.alpha) } })}
+                      onClick={() => updateLook((prev) => ({ ...prev, contour: { ...prev.contour, hex: s.hex, name: s.name, alpha: Math.max(0.16, prev.contour.alpha) } }))}
                     />
                   ))}
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={70}
+                  max={65}
                   value={Math.round(look.contour.alpha * 100)}
-                  onChange={(e) => setLook({ ...look, contour: { ...look.contour, alpha: Number(e.target.value) / 100 } })}
+                  onChange={(e) => updateLook((prev) => ({ ...prev, contour: { ...prev.contour, alpha: Number(e.target.value) / 100 } }))}
                   className="w-full accent-[#AD456F]"
                   aria-label="Contour intensity"
                 />
               </div>
 
-              {/* Highlighter */}
               <div className="space-y-2.5 rounded-2xl bg-cream/70 p-4">
                 <div className="flex items-center justify-between">
                   <p className="label mb-0">Highlighter Glow</p>
@@ -669,16 +801,16 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                       {...s}
                       size={30}
                       active={look.highlighter.hex === s.hex}
-                      onClick={() => setLook({ ...look, highlighter: { ...look.highlighter, hex: s.hex, name: s.name, alpha: Math.max(0.25, look.highlighter.alpha) } })}
+                      onClick={() => updateLook((prev) => ({ ...prev, highlighter: { ...prev.highlighter, hex: s.hex, name: s.name, alpha: Math.max(0.2, prev.highlighter.alpha) } }))}
                     />
                   ))}
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={75}
+                  max={70}
                   value={Math.round(look.highlighter.alpha * 100)}
-                  onChange={(e) => setLook({ ...look, highlighter: { ...look.highlighter, alpha: Number(e.target.value) / 100 } })}
+                  onChange={(e) => updateLook((prev) => ({ ...prev, highlighter: { ...prev.highlighter, alpha: Number(e.target.value) / 100 } }))}
                   className="w-full accent-[#AD456F]"
                   aria-label="Highlighter intensity"
                 />
@@ -699,16 +831,16 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                     {...s}
                     size={34}
                     active={look.blush.hex.toLowerCase() === s.hex.toLowerCase()}
-                    onClick={() => setLook({ ...look, blush: { ...look.blush, hex: s.hex, name: s.name, alpha: Math.max(0.25, look.blush.alpha) } })}
+                    onClick={() => updateLook((prev) => ({ ...prev, blush: { ...prev.blush, hex: s.hex, name: s.name, alpha: Math.max(0.22, prev.blush.alpha) } }))}
                   />
                 ))}
               </div>
               <input
                 type="range"
                 min={0}
-                max={75}
+                max={70}
                 value={Math.round(look.blush.alpha * 100)}
-                onChange={(e) => setLook({ ...look, blush: { ...look.blush, alpha: Number(e.target.value) / 100 } })}
+                onChange={(e) => updateLook((prev) => ({ ...prev, blush: { ...prev.blush, alpha: Number(e.target.value) / 100 } }))}
                 className="w-full accent-[#AD456F]"
                 aria-label="Blush intensity"
               />
@@ -717,7 +849,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                   <button
                     key={f}
                     type="button"
-                    onClick={() => setLook({ ...look, blush: { ...look.blush, finish: f } })}
+                    onClick={() => updateLook((prev) => ({ ...prev, blush: { ...prev.blush, finish: f } }))}
                     className={look.blush.finish === f ? "chip-on py-1 px-3 text-xs capitalize" : "chip-off py-1 px-3 text-xs capitalize"}
                   >
                     {f} finish
@@ -729,7 +861,6 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
 
           {cat === "eyes" && (
             <>
-              {/* Eyeshadow */}
               <div className="space-y-3 rounded-2xl bg-cream/70 p-4">
                 <div className="flex items-center justify-between">
                   <p className="label mb-0">Eyeshadow {season && <span className="normal-case tracking-normal text-rose">· {season}</span>}</p>
@@ -742,16 +873,16 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                       {...s}
                       size={32}
                       active={look.eyeshadow.hex.toLowerCase() === s.hex.toLowerCase()}
-                      onClick={() => setLook({ ...look, eyeshadow: { ...look.eyeshadow, hex: s.hex, name: s.name, alpha: Math.max(0.28, look.eyeshadow.alpha) } })}
+                      onClick={() => updateLook((prev) => ({ ...prev, eyeshadow: { ...prev.eyeshadow, hex: s.hex, name: s.name, alpha: Math.max(0.22, prev.eyeshadow.alpha) } }))}
                     />
                   ))}
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={80}
+                  max={75}
                   value={Math.round(look.eyeshadow.alpha * 100)}
-                  onChange={(e) => setLook({ ...look, eyeshadow: { ...look.eyeshadow, alpha: Number(e.target.value) / 100 } })}
+                  onChange={(e) => updateLook((prev) => ({ ...prev, eyeshadow: { ...prev.eyeshadow, alpha: Number(e.target.value) / 100 } }))}
                   className="w-full accent-[#AD456F]"
                   aria-label="Eyeshadow intensity"
                 />
@@ -760,7 +891,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                     <button
                       key={f}
                       type="button"
-                      onClick={() => setLook({ ...look, eyeshadow: { ...look.eyeshadow, finish: f } })}
+                      onClick={() => updateLook((prev) => ({ ...prev, eyeshadow: { ...prev.eyeshadow, finish: f } }))}
                       className={look.eyeshadow.finish === f ? "chip-on py-1 px-3 text-xs capitalize" : "chip-off py-1 px-3 text-xs capitalize"}
                     >
                       {f}
@@ -769,7 +900,6 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                 </div>
               </div>
 
-              {/* Eyeliner */}
               <div className="space-y-3 rounded-2xl bg-cream/70 p-4">
                 <div className="flex items-center justify-between">
                   <p className="label mb-0">Eyeliner</p>
@@ -782,49 +912,48 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                       {...s}
                       size={30}
                       active={look.eyeliner.hex === s.hex}
-                      onClick={() => setLook({ ...look, eyeliner: { ...look.eyeliner, hex: s.hex, name: s.name, alpha: Math.max(0.35, look.eyeliner.alpha) } })}
+                      onClick={() => updateLook((prev) => ({ ...prev, eyeliner: { ...prev.eyeliner, hex: s.hex, name: s.name, alpha: Math.max(0.25, prev.eyeliner.alpha) } }))}
                     />
                   ))}
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={85}
+                  max={75}
                   value={Math.round(look.eyeliner.alpha * 100)}
-                  onChange={(e) => setLook({ ...look, eyeliner: { ...look.eyeliner, alpha: Number(e.target.value) / 100 } })}
+                  onChange={(e) => updateLook((prev) => ({ ...prev, eyeliner: { ...prev.eyeliner, alpha: Number(e.target.value) / 100 } }))}
                   className="w-full accent-[#AD456F]"
                   aria-label="Eyeliner intensity"
                 />
                 <div className="flex gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setLook({ ...look, eyeliner: { ...look.eyeliner, wing: false } })}
+                    onClick={() => updateLook((prev) => ({ ...prev, eyeliner: { ...prev.eyeliner, wing: false } }))}
                     className={!look.eyeliner.wing ? "chip-on py-1 px-3 text-xs" : "chip-off py-1 px-3 text-xs"}
                   >
-                    Classic line
+                    Thin line
                   </button>
                   <button
                     type="button"
-                    onClick={() => setLook({ ...look, eyeliner: { ...look.eyeliner, wing: true } })}
+                    onClick={() => updateLook((prev) => ({ ...prev, eyeliner: { ...prev.eyeliner, wing: true } }))}
                     className={look.eyeliner.wing ? "chip-on py-1 px-3 text-xs" : "chip-off py-1 px-3 text-xs"}
                   >
-                    Winged liner
+                    Small wing
                   </button>
                 </div>
               </div>
 
-              {/* Mascara / Lash Effect */}
               <div className="space-y-2 rounded-2xl bg-cream/70 p-4">
                 <div className="flex items-center justify-between">
-                  <p className="label mb-0">Mascara &amp; Lash Effect</p>
+                  <p className="label mb-0">Mascara &amp; Lash Lift</p>
                   <span className="text-xs text-cocoa-soft">{Math.round(look.mascara.alpha * 100)}%</span>
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={80}
+                  max={75}
                   value={Math.round(look.mascara.alpha * 100)}
-                  onChange={(e) => setLook({ ...look, mascara: { alpha: Number(e.target.value) / 100 } })}
+                  onChange={(e) => updateLook((prev) => ({ ...prev, mascara: { alpha: Number(e.target.value) / 100 } }))}
                   className="w-full accent-[#AD456F]"
                   aria-label="Mascara lash effect intensity"
                 />
@@ -835,7 +964,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
           {cat === "brows" && (
             <div className="space-y-3 rounded-2xl bg-cream/70 p-4">
               <div className="flex items-center justify-between">
-                <p className="label mb-0">Eyebrow Fill &amp; Tint</p>
+                <p className="label mb-0">Eyebrow Hair-Stroke Fill</p>
                 <span className="text-xs text-cocoa-soft">{Math.round(look.brows.alpha * 100)}%</span>
               </div>
               <div className="flex flex-wrap gap-2.5">
@@ -845,16 +974,16 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                     {...s}
                     size={34}
                     active={look.brows.hex === s.hex}
-                    onClick={() => setLook({ ...look, brows: { ...look.brows, hex: s.hex, name: s.name, alpha: Math.max(0.25, look.brows.alpha) } })}
+                    onClick={() => updateLook((prev) => ({ ...prev, brows: { ...prev.brows, hex: s.hex, name: s.name, alpha: Math.max(0.2, prev.brows.alpha) } }))}
                   />
                 ))}
               </div>
               <input
                 type="range"
                 min={0}
-                max={75}
+                max={65}
                 value={Math.round(look.brows.alpha * 100)}
-                onChange={(e) => setLook({ ...look, brows: { ...look.brows, alpha: Number(e.target.value) / 100 } })}
+                onChange={(e) => updateLook((prev) => ({ ...prev, brows: { ...prev.brows, alpha: Number(e.target.value) / 100 } }))}
                 className="w-full accent-[#AD456F]"
                 aria-label="Eyebrow fill intensity"
               />
@@ -874,16 +1003,16 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                     {...s}
                     size={34}
                     active={look.lips.hex.toLowerCase() === s.hex.toLowerCase()}
-                    onClick={() => setLook({ ...look, lips: { ...look.lips, hex: s.hex, name: s.name, linerHex: s.hex, alpha: Math.max(0.4, look.lips.alpha) } })}
+                    onClick={() => updateLook((prev) => ({ ...prev, lips: { ...prev.lips, hex: s.hex, name: s.name, linerHex: s.hex, alpha: Math.max(0.32, prev.lips.alpha) } }))}
                   />
                 ))}
               </div>
               <input
                 type="range"
                 min={0}
-                max={90}
+                max={85}
                 value={Math.round(look.lips.alpha * 100)}
-                onChange={(e) => setLook({ ...look, lips: { ...look.lips, alpha: Number(e.target.value) / 100 } })}
+                onChange={(e) => updateLook((prev) => ({ ...prev, lips: { ...prev.lips, alpha: Number(e.target.value) / 100 } }))}
                 className="w-full accent-[#AD456F]"
                 aria-label="Lip colour intensity"
               />
@@ -892,7 +1021,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                   <button
                     key={f}
                     type="button"
-                    onClick={() => setLook({ ...look, lips: { ...look.lips, finish: f } })}
+                    onClick={() => updateLook((prev) => ({ ...prev, lips: { ...prev.lips, finish: f } }))}
                     className={look.lips.finish === f ? "chip-on py-1 px-3 text-xs capitalize" : "chip-off py-1 px-3 text-xs capitalize"}
                   >
                     {f}
@@ -900,11 +1029,11 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
                 ))}
                 <button
                   type="button"
-                  onClick={() => setLook({ ...look, lips: { ...look.lips, liner: !look.lips.liner } })}
+                  onClick={() => updateLook((prev) => ({ ...prev, lips: { ...prev.lips, liner: !prev.lips.liner } }))}
                   className={look.lips.liner ? "chip-on py-1 px-3 text-xs" : "chip-off py-1 px-3 text-xs"}
                   aria-pressed={look.lips.liner}
                 >
-                  {look.lips.liner ? "✓ Lip liner on" : "+ Lip liner"}
+                  {look.lips.liner ? "✓ Soft lip liner" : "+ Lip liner"}
                 </button>
               </div>
             </div>
