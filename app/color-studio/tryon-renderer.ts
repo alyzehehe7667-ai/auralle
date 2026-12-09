@@ -382,10 +382,12 @@ export function paintFullMakeup(
       const rHigh = pt(lm, 345, w, h);
       const lCheek = pt(lm, 50, w, h);
       const rCheek = pt(lm, 280, w, h);
-      drawSoftRadial(ctx, (lHigh.x + lCheek.x) * 0.5, (lHigh.y + lCheek.y) * 0.5 - faceW * 0.02, faceW * 0.16, faceW * 0.062, -0.3, rgb, a, "soft-light");
-      drawSoftRadial(ctx, (lHigh.x + lCheek.x) * 0.5, (lHigh.y + lCheek.y) * 0.5 - faceW * 0.02, faceW * 0.1, faceW * 0.038, -0.3, rgb, a * 0.42, "screen");
-      drawSoftRadial(ctx, (rHigh.x + rCheek.x) * 0.5, (rHigh.y + rCheek.y) * 0.5 - faceW * 0.02, faceW * 0.16, faceW * 0.062, 0.3, rgb, a, "soft-light");
-      drawSoftRadial(ctx, (rHigh.x + rCheek.x) * 0.5, (rHigh.y + rCheek.y) * 0.5 - faceW * 0.02, faceW * 0.1, faceW * 0.038, 0.3, rgb, a * 0.42, "screen");
+      const lTilt = lHigh.x < faceCenter.x ? -0.3 : 0.3;
+      const rTilt = rHigh.x < faceCenter.x ? -0.3 : 0.3;
+      drawSoftRadial(ctx, (lHigh.x + lCheek.x) * 0.5, (lHigh.y + lCheek.y) * 0.5 - faceW * 0.02, faceW * 0.16, faceW * 0.062, lTilt, rgb, a, "soft-light");
+      drawSoftRadial(ctx, (lHigh.x + lCheek.x) * 0.5, (lHigh.y + lCheek.y) * 0.5 - faceW * 0.02, faceW * 0.1, faceW * 0.038, lTilt, rgb, a * 0.42, "screen");
+      drawSoftRadial(ctx, (rHigh.x + rCheek.x) * 0.5, (rHigh.y + rCheek.y) * 0.5 - faceW * 0.02, faceW * 0.16, faceW * 0.062, rTilt, rgb, a, "soft-light");
+      drawSoftRadial(ctx, (rHigh.x + rCheek.x) * 0.5, (rHigh.y + rCheek.y) * 0.5 - faceW * 0.02, faceW * 0.1, faceW * 0.038, rTilt, rgb, a * 0.42, "screen");
 
       const noseBridge = pt(lm, 197, w, h);
       const noseTip = pt(lm, 4, w, h);
@@ -408,7 +410,7 @@ export function paintFullMakeup(
         const cy = c.y * h - faceW * 0.02;
         const rx = faceW * 0.215;
         const ry = faceW * 0.15;
-        const tilt = zone === "leftCheek" ? -0.24 : 0.24;
+        const tilt = cx < faceCenter.x ? -0.24 : 0.24;
         // Primary wide soft-light wash keeps real skin glow & texture 100% intact
         drawSoftRadial(ctx, cx, cy, rx, ry, tilt, rgb, m.blush.alpha * 0.72, "soft-light");
         // Gentle color warmth at the very center apple
@@ -541,14 +543,17 @@ export function paintFullMakeup(
       });
       ctx.stroke();
 
-      // Fine, delicate lash lengthening wisps
+      // Delicate fanned lash wisps — compute outward direction geometrically so it works for both mirrored and unmirrored faces
       ctx.lineWidth = Math.max(0.6, faceW * 0.0024);
       const lashLen = faceW * (0.012 + m.mascara.alpha * 0.009);
+      const innerP = pt(lm, lashIdxs[0], w, h);
+      const outerP = pt(lm, lashIdxs[lashIdxs.length - 1], w, h);
+      const outDir = Math.sign(outerP.x - innerP.x) || signOut;
       for (let k = 2; k < lashIdxs.length; k++) {
         const p = pt(lm, lashIdxs[k], w, h);
         const progress = k / (lashIdxs.length - 1);
         const len = lashLen * (0.65 + progress * 0.5);
-        const dx = signOut * len * (0.12 + progress * 0.42);
+        const dx = outDir * len * (0.12 + progress * 0.42);
         const dy = -len * (0.94 - progress * 0.18);
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);

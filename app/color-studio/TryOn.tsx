@@ -173,7 +173,8 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number>(0);
-  const smootherRef = useRef(new LandmarkSmoother(1.6, 0.02, 1.0));
+  const smootherRef = useRef(new LandmarkSmoother(6.0, 18.0, 1.0));
+  const lastDetectTsRef = useRef(0);
   const lightingRef = useRef<LightingSample>({ avgL: 160, gain: 1, skinRgb: [205, 165, 140] });
   const frameCountRef = useRef(0);
   const photoRef = useRef<{ canvas: HTMLCanvasElement; lm: LM; lighting: LightingSample } | null>(null);
@@ -251,36 +252,35 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
     (
       ctx: CanvasRenderingContext2D,
       source: HTMLCanvasElement | HTMLVideoElement,
-      lm: LM | null,
+      screenLm: LM | null,
       w: number,
       h: number,
       mirror: boolean,
       lighting: LightingSample
     ) => {
+      // 1. Draw the base camera/photo frame into screen space (identity transform afterwards)
       ctx.save();
       if (mirror) {
         ctx.translate(w, 0);
         ctx.scale(-1, 1);
       }
       ctx.drawImage(source, 0, 0, w, h);
+      ctx.restore();
 
-      if (lm) {
+      // 2. Paint makeup in pure screen coordinates (zero double-flip or mirror mismatch)
+      if (screenLm) {
         if (compareRef.current.on) {
-          // Left side = Before (untouched), Right side = After (makeup + optional Soft Glow)
-          const visualSplitX = (compareRef.current.pct / 100) * w;
-          const clipStartX = mirror ? 0 : visualSplitX;
-          const clipWidth = w - visualSplitX;
+          const splitX = (compareRef.current.pct / 100) * w;
           ctx.save();
           ctx.beginPath();
-          ctx.rect(clipStartX, 0, clipWidth, h);
+          ctx.rect(splitX, 0, w - splitX, h);
           ctx.clip();
-          paintFullMakeup(ctx, lm, w, h, lookRef.current, lighting);
+          paintFullMakeup(ctx, screenLm, w, h, lookRef.current, lighting);
           ctx.restore();
         } else {
-          paintFullMakeup(ctx, lm, w, h, lookRef.current, lighting);
+          paintFullMakeup(ctx, screenLm, w, h, lookRef.current, lighting);
         }
       }
-      ctx.restore();
 
       if (compareRef.current.on) {
         const lineX = (compareRef.current.pct / 100) * w;
@@ -393,24 +393,29 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
             c.height = v.videoHeight;
           }
           const ctx = c.getContext("2d", { willReadFrequently: true })!;
-          const now = performance.now();
+          const rawNow = Math.round(performance.now());
+          const now = rawNow > lastDetectTsRef.current ? rawNow : lastDetectTsRef.current + 1;
+          lastDetectTsRef.current = now;
           const res = landmarker.detectForVideo(v, now);
           const rawLm = (res.faceLandmarks?.[0] as unknown as LM) ?? null;
           setFaceFound(Boolean(rawLm));
-          const smoothedLm = rawLm ? smootherRef.current.smooth(rawLm, now) : null;
 
-          // Sample room lighting every 10 frames on the raw video frame before makeup
-          if (smoothedLm && frameCountRef.current % 10 === 0) {
+          // Convert landmarks to mirrored screen coordinates ONCE, then smooth with One Euro Filter
+          const mirroredLm = rawLm ? rawLm.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z })) : null;
+          const screenLm = mirroredLm ? smootherRef.current.smooth(mirroredLm, now) : null;
+
+          // Sample room lighting every 12 frames in matching screen coordinates
+          if (screenLm && frameCountRef.current % 12 === 0) {
             ctx.save();
             ctx.translate(c.width, 0);
             ctx.scale(-1, 1);
             ctx.drawImage(v, 0, 0, c.width, c.height);
-            lightingRef.current = sampleFaceLighting(ctx, smoothedLm, c.width, c.height);
             ctx.restore();
+            lightingRef.current = sampleFaceLighting(ctx, screenLm, c.width, c.height);
           }
           frameCountRef.current++;
 
-          drawFrame(ctx, v, smoothedLm, c.width, c.height, true, lightingRef.current);
+          drawFrame(ctx, v, screenLm, c.width, c.height, true, lightingRef.current);
         }
         rafRef.current = requestAnimationFrame(loop);
       };
