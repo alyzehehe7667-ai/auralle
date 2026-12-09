@@ -265,7 +265,7 @@ export type TutorialKey = keyof typeof TUTORIALS;
 
 // ---------- Skin routines ----------
 export type SkinType = "oily" | "dry" | "combination" | "normal" | "sensitive";
-export type Concern = "acne" | "dry" | "oily" | "sensitive" | "pigmentation" | "redness" | "texture";
+export type Concern = "acne" | "dry" | "oily" | "sensitive" | "pigmentation" | "redness" | "texture" | "dullness" | "fine_lines" | "large_pores";
 
 export type RoutineStep = { key: string; step: string; why: string; look: string };
 
@@ -390,7 +390,11 @@ export const CONCERN_KEYWORDS: Record<string, { include: string[]; exclude?: str
   dry: { label: "Dryness", include: ["hyaluronic", "glycerin", "ceramide", "squalane", "shea butter", "urea", "panthenol"] },
   oily: { label: "Oiliness", include: ["niacinamide", "salicylic acid", "zinc pca", "kaolin", "bentonite"] },
   sensitive: { label: "Sensitive skin", include: ["centella", "panthenol", "allantoin", "avena sativa", "ceramide", "bisabolol"], exclude: ["parfum", "fragrance", "alcohol denat"] },
-  pigmentation: { label: "Dark spots", include: ["ascorbic acid", "ascorbyl", "niacinamide", "tranexamic acid", "azelaic acid", "arbutin", "kojic acid", "licorice"] },
+  pigmentation: { label: "Dark spots & uneven tone", include: ["ascorbic acid", "ascorbyl", "niacinamide", "tranexamic acid", "azelaic acid", "arbutin", "kojic acid", "licorice"] },
+  dullness: { label: "Dullness & radiance", include: ["ascorbic acid", "ascorbyl", "niacinamide", "lactic acid", "glycolic acid", "hyaluronic", "licorice"] },
+  redness: { label: "Redness & soothing", include: ["centella", "azelaic acid", "niacinamide", "panthenol", "allantoin", "ceramide", "oat"], exclude: ["parfum", "fragrance", "alcohol denat"] },
+  fine_lines: { label: "Fine lines & peptides", include: ["retinol", "retinal", "peptide", "hyaluronic", "ceramide", "niacinamide", "ascorbic acid"] },
+  large_pores: { label: "Large pores & texture", include: ["niacinamide", "salicylic acid", "zinc pca", "retinol", "kaolin", "azelaic acid"] },
   sun: { label: "Sun protection", include: ["zinc oxide", "titanium dioxide", "avobenzone", "octocrylene", "homosalate", "ethylhexyl methoxycinnamate", "bis-ethylhexyloxyphenol", "tinosorb"] },
 };
 

@@ -113,7 +113,7 @@ export function ColorStudio() {
       )}
       {tab === "foundation" && <Foundation tone={tone} onScan={() => setTab("analysis")} />}
       {tab === "international" && <InternationalMakeup tone={tone} />}
-      {tab === "tryon" && <TryOn season={season} />}
+      {tab === "tryon" && <TryOn season={season} tone={tone} />}
       {tab === "face" && <FaceGuide detected={(tone?.faceShape as FaceShape) ?? null} faceMap={faceMap} />}
       {tab === "occasion" && <Occasions season={season} occasionsMap={occasionsMap} seasonsMap={seasonsMap} />}
       {tab === "tutorials" && <Tutorials tutorialsMap={tutorialsMap} />}
@@ -442,9 +442,22 @@ type IntlMakeupProd = { id: number; source: "products"; name: string; brand: str
 function MakeupProdImage({ imageUrl, label }: { imageUrl: string | null; label: string }) {
   const [broken, setBroken] = useState(false);
   return (
-    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-blush">
+    <div className="flex h-48 w-full items-center justify-center overflow-hidden bg-gradient-to-b from-white via-white to-[#FFF8F2]/60 p-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {imageUrl && !broken ? <img src={imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : <span className="font-display text-xl text-rose">{label.charAt(0).toUpperCase()}</span>}
+      {imageUrl && !broken ? (
+        <img
+          src={imageUrl}
+          alt={label}
+          className="h-full max-h-40 w-full object-contain transition-transform duration-500 ease-out group-hover:scale-105"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-blush/70 font-display text-2xl text-rose">
+          {label.charAt(0).toUpperCase()}
+        </span>
+      )}
     </div>
   );
 }
@@ -459,7 +472,8 @@ function InternationalMakeup({ tone }: { tone: ToneInfo | null }) {
   const [page, setPage] = useState(0);
   const [shades, setShades] = useState<IntlShade[] | null>(null);
   const [prods, setProds] = useState<IntlMakeupProd[] | null>(null);
-  const [prodCat, setProdCat] = useState("makeup");
+  const [prodCat, setProdCat] = useState("");
+  const [luxuryOnly, setLuxuryOnly] = useState(true);
   const [prodQ, setProdQ] = useState("");
   const [prodPage, setProdPage] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -486,7 +500,9 @@ function InternationalMakeup({ tone }: { tone: ToneInfo | null }) {
 
   const loadProducts = async (nextPage = 0, append = false) => {
     setBusy(true);
-    const sp = new URLSearchParams({ scope: "global", category: prodCat });
+    const sp = new URLSearchParams({ scope: luxuryOnly ? "intl_makeup" : "global" });
+    if (prodCat) sp.set("category", prodCat);
+    else if (!luxuryOnly) sp.set("category", "makeup");
     if (prodQ.trim()) sp.set("q", prodQ.trim());
     if (nextPage > 0) sp.set("page", String(nextPage));
     try {
@@ -503,7 +519,7 @@ function InternationalMakeup({ tone }: { tone: ToneInfo | null }) {
   useEffect(() => {
     if (mode === "shades") loadShades(0, false);
     else loadProducts(0, false);
-  }, [mode, brand, undertone, prodCat]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, brand, undertone, prodCat, luxuryOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function saveProd(p: IntlMakeupProd, kind: "product" | "wishlist") {
     if (!user) { setSavedMsg((m) => ({ ...m, [p.id]: "Log in to save" })); return; }
@@ -587,39 +603,43 @@ function InternationalMakeup({ tone }: { tone: ToneInfo | null }) {
         </>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            {([["makeup", "All Makeup"], ["lipstick", "Lipstick"], ["foundation", "Foundation"], ["blush", "Blush"], ["mascara", "Mascara"], ["eyeshadow", "Eyeshadow"], ["concealer", "Concealer"]] as const).map(([v, label]) => (
-              <button key={v} type="button" onClick={() => setProdCat(v)} className={prodCat === v ? "chip-on" : "chip-off"}>{label}</button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {([["", "All Makeup"], ["lipstick", "Lipstick"], ["foundation", "Foundation"], ["blush", "Blush"], ["bronzer", "Bronzer"], ["eyeshadow", "Eyeshadow"], ["concealer", "Concealer"]] as const).map(([v, label]) => (
+                <button key={v || "all"} type="button" onClick={() => setProdCat(v)} className={prodCat === v ? "chip-on" : "chip-off"}>{label}</button>
+              ))}
+            </div>
+            <div className="flex gap-1.5">
+              <button type="button" onClick={() => setLuxuryOnly(true)} className={luxuryOnly ? "chip-on" : "chip-off"}>High-end luxury</button>
+              <button type="button" onClick={() => setLuxuryOnly(false)} className={!luxuryOnly ? "chip-on" : "chip-off"}>All international</button>
+            </div>
           </div>
           <form onSubmit={(e) => { e.preventDefault(); loadProducts(0, false); }} className="card card-pad flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
               <label className="label" htmlFor="mk-q">Search international makeup</label>
-              <input id="mk-q" className="input" value={prodQ} onChange={(e) => setProdQ(e.target.value)} maxLength={80} placeholder="e.g. Clinique, Maybelline, L'Oréal, Estée Lauder" />
+              <input id="mk-q" className="input" value={prodQ} onChange={(e) => setProdQ(e.target.value)} maxLength={80} placeholder="e.g. Dior, Chanel, Charlotte Tilbury, NARS, Fenty Beauty, MAC" />
             </div>
             <button className="btn-primary" disabled={busy}>{busy ? "Searching…" : "Search makeup"}</button>
           </form>
           {!prods ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-36" />)}</div> : prods.length === 0 ? (
-            <EmptyState title="No makeup products found" body="Try another category or brand like Clinique, Maybelline, L'Oréal or Estée Lauder." />
+            <EmptyState title="No high-end products found yet" body="No matching luxury makeup items were found for this filter in the current database. Try 'All Makeup' or import more luxury makeup CSV data via scripts/import-csv.mjs." />
           ) : (
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {prods.map((p) => (
-                  <div key={p.id} className="card flex flex-col p-5 transition hover:-translate-y-0.5 hover:shadow-glow">
-                    <div className="flex gap-3">
-                      <MakeupProdImage imageUrl={p.image_url} label={p.brand ?? p.name} />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs uppercase tracking-wider text-rose">{p.brand ?? "International"}</p>
-                        <p className="line-clamp-2 text-sm font-medium">{p.name}</p>
+                  <article key={p.id} className="group flex flex-col overflow-hidden rounded-3xl border border-rose-light/60 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-rose/40 hover:shadow-glow">
+                    <MakeupProdImage imageUrl={p.image_url} label={`${p.brand ?? ""} ${p.name}`.trim()} />
+                    <div className="flex flex-1 flex-col border-t border-rose-light/40 p-5">
+                      <p className="truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-rose">{p.brand ?? "International"}</p>
+                      <p className="mt-1 line-clamp-2 font-display text-lg font-medium leading-snug text-cocoa">{p.name}</p>
+                      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+                        <button type="button" onClick={() => saveProd(p, "product")} className="btn-soft btn-sm">Save</button>
+                        <button type="button" onClick={() => saveProd(p, "wishlist")} className="btn-ghost btn-sm">Wishlist</button>
+                        {p.url && /^https?:\/\//.test(p.url) && <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-auto text-xs font-medium text-rose hover:underline">View ↗</a>}
                       </div>
+                      {savedMsg[p.id] && <p className="mt-2 text-xs text-cocoa-soft">{savedMsg[p.id]}</p>}
                     </div>
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <button type="button" onClick={() => saveProd(p, "product")} className="btn-soft btn-sm">Save</button>
-                      <button type="button" onClick={() => saveProd(p, "wishlist")} className="btn-ghost btn-sm">Wishlist</button>
-                      {p.url && /^https?:\/\//.test(p.url) && <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-auto text-xs font-medium text-rose">View ↗</a>}
-                    </div>
-                    {savedMsg[p.id] && <p className="mt-2 text-xs text-cocoa-soft">{savedMsg[p.id]}</p>}
-                  </div>
+                  </article>
                 ))}
               </div>
               {prods.length >= (prodPage + 1) * 24 && (

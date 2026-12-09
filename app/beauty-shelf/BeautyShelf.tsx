@@ -4,18 +4,19 @@ import { EmptyState, Notice, Tabs } from "@/components/ui";
 import { BookmarkIcon, HeartIcon } from "@/components/icons";
 import { useUser } from "@/components/UserProvider";
 import { BUDGETS, CONCERN_KEYWORDS, irritantReason, type Budget } from "@/lib/beauty-data";
+import { LUXURY_BRAND_PILLS } from "@/lib/product-filters";
 import { api } from "@/lib/client";
 
 type TabKey = "ingredients" | "finder" | "compare" | "pakistan";
 type Status = { db: boolean; ingredients: boolean; products: boolean; pakistani_products: boolean };
 type Product = {
   id: number; source: "products" | "pakistani_products"; name: string; brand: string | null; category: string | null; ingredients_text: string | null;
-  price: number | null; currency: string | null; image_url: string | null; url: string | null; extra: string | null; matched?: string[];
+  price: number | null; currency: string | null; image_url: string | null; url: string | null; extra: string | null; matched?: string[]; is_luxury?: boolean;
 };
 type Ref = { source: Product["source"]; id: number };
 
 export function BeautyShelf() {
-  const [tab, setTab] = useState<TabKey>("ingredients");
+  const [tab, setTab] = useState<TabKey>("finder");
   const [status, setStatus] = useState<Status | null>(null);
   const [compare, setCompare] = useState<Ref[]>([]);
   useEffect(() => {
@@ -118,12 +119,24 @@ const Stat = ({ label, value, highlight }: { label: string; value: number | stri
   </div>
 );
 
-// ---------------- Product card ----------------
+// ---------------- Product card (Sephora-inspired studio editorial layout) ----------------
+function cleanCategoryLabel(category: string | null) {
+  if (!category) return null;
+  const parts = category
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s && !/^(makeup|luxury|beauty|cosmetics|open-beauty-facts|non-food-products)$/i.test(s));
+  return parts.slice(0, 2).join(" · ") || category.split(",")[0]?.trim() || null;
+}
+
 function ProductCard({ p, inCompare, onCompare }: { p: Product; inCompare: boolean; onCompare: (r: Ref) => void }) {
   const { user } = useUser();
   const [msg, setMsg] = useState<string | null>(null);
   const [imgBroken, setImgBroken] = useState(false);
   const flags = (p.ingredients_text ?? "").split(",").map((s) => s.trim()).filter((s) => irritantReason(s)).length;
+  const catLabel = cleanCategoryLabel(p.category);
+  const isLux = Boolean(p.is_luxury);
+
   async function save(kind: "product" | "wishlist") {
     if (!user) return setMsg("Log in to save products.");
     try {
@@ -131,33 +144,98 @@ function ProductCard({ p, inCompare, onCompare }: { p: Product; inCompare: boole
       setMsg(kind === "wishlist" ? "Added to wishlist" : "Saved");
     } catch (e) { setMsg((e as Error).message); }
   }
+
   return (
-    <div className="card flex flex-col p-5 transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-glow">
-      <div className="flex gap-4">
-        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-blush">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {p.image_url && !imgBroken ? <img src={p.image_url} alt="" className="h-full w-full object-cover" loading="lazy" referrerPolicy="no-referrer" onError={() => setImgBroken(true)} /> : <span className="font-display text-2xl text-rose">{(p.brand ?? p.name).charAt(0).toUpperCase()}</span>}
+    <article className="group flex flex-col overflow-hidden rounded-3xl border border-rose-light/60 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-rose/40 hover:shadow-glow">
+      {/* Studio white product stage */}
+      <div className="relative flex h-56 w-full items-center justify-center overflow-hidden bg-gradient-to-b from-white via-white to-[#FFF8F2]/60 p-5">
+        <span
+          className={`absolute left-3.5 top-3.5 z-10 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${
+            isLux
+              ? "border border-[#E8D5C4] bg-[#FFF8F2] text-cocoa"
+              : p.source === "pakistani_products"
+              ? "bg-blush text-rose"
+              : "bg-cream text-cocoa-soft"
+          }`}
+        >
+          {isLux ? "Luxury Edit" : p.source === "pakistani_products" ? "Pakistani Brand" : "International"}
+        </span>
+        <button
+          type="button"
+          onClick={() => save("wishlist")}
+          aria-label={`Add ${p.name} to wishlist`}
+          className="absolute right-3.5 top-3.5 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-rose-light/70 bg-white/90 text-cocoa-soft shadow-sm transition hover:border-rose hover:bg-blush hover:text-rose"
+        >
+          <HeartIcon width={15} height={15} />
+        </button>
+
+        {p.image_url && !imgBroken ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={p.image_url}
+            alt={`${p.brand ? p.brand + " " : ""}${p.name}`}
+            className="h-full max-h-44 w-full object-contain transition-transform duration-500 ease-out group-hover:scale-105"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setImgBroken(true)}
+          />
+        ) : (
+          <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blush/70">
+            <span className="font-display text-3xl text-rose">{(p.brand ?? p.name).charAt(0).toUpperCase()}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Editorial product info */}
+      <div className="flex flex-1 flex-col border-t border-rose-light/40 p-5">
+        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-rose">{p.brand ?? "Beauty Brand"}</p>
+        <h3 className="mt-1 line-clamp-2 font-display text-lg font-medium leading-snug text-cocoa">{p.name}</h3>
+
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-cocoa-soft">
+          {p.price != null ? (
+            <span className="font-semibold text-cocoa">{`${p.currency ?? ""} ${p.price.toLocaleString()}`}</span>
+          ) : (
+            catLabel && <span className="capitalize">{catLabel}</span>
+          )}
+          {p.extra && p.extra.length <= 24 && (
+            <>
+              <span aria-hidden>·</span>
+              <span>{p.extra}</span>
+            </>
+          )}
         </div>
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-wider text-rose">{p.brand ?? "Unknown brand"}</p>
-          <p className="line-clamp-2 font-medium leading-snug">{p.name}</p>
-          <p className="mt-1 text-sm text-cocoa-soft">{p.price != null ? `${p.currency ?? ""} ${p.price.toLocaleString()}` : "Price not listed"}</p>
+
+        {(Boolean(p.matched?.length) || flags > 0) && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {p.matched?.slice(0, 3).map((m) => (
+              <span key={m} className="rounded-full bg-blush px-2.5 py-0.5 text-[11px] text-rose">
+                {m}
+              </span>
+            ))}
+            {flags > 0 && (
+              <span className="rounded-full bg-[#FFF3E6] px-2.5 py-0.5 text-[11px] text-[#7A4B1F]">
+                {flags} possible irritant{flags > 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+          <button type="button" onClick={() => onCompare({ source: p.source, id: p.id })} className={inCompare ? "btn-primary btn-sm" : "btn-ghost btn-sm"}>
+            {inCompare ? "✓ Comparing" : "Compare"}
+          </button>
+          <button type="button" onClick={() => save("product")} className="btn-soft btn-sm" aria-label="Save product">
+            <BookmarkIcon width={14} height={14} /> Save
+          </button>
+          {p.url && /^https?:\/\//.test(p.url) && (
+            <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-auto text-xs font-medium text-rose hover:underline">
+              View ↗
+            </a>
+          )}
         </div>
+        {msg && <p className="mt-2 text-xs text-cocoa-soft">{msg}</p>}
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        <span className="rounded-full bg-cream px-2.5 py-0.5 text-[11px] text-cocoa-soft transition-transform hover:-translate-y-0.5">{p.source === "pakistani_products" ? "Pakistani brand" : "International"}</span>
-        {p.matched?.slice(0, 3).map((m) => <span key={m} className="rounded-full bg-blush px-2.5 py-0.5 text-[11px] text-rose transition-transform hover:-translate-y-0.5">{m}</span>)}
-        {flags > 0 && <span className="rounded-full bg-[#FFF3E6] px-2.5 py-0.5 text-[11px] text-[#7A4B1F] transition-transform hover:-translate-y-0.5">{flags} possible irritant{flags > 1 ? "s" : ""}</span>}
-        {!p.ingredients_text && <span className="rounded-full bg-cream px-2.5 py-0.5 text-[11px] text-cocoa-soft">No ingredient list</span>}
-      </div>
-      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-        <button onClick={() => onCompare({ source: p.source, id: p.id })} className={inCompare ? "btn-primary btn-sm" : "btn-ghost btn-sm"}>{inCompare ? "✓ Comparing" : "Compare"}</button>
-        <button onClick={() => save("product")} className="btn-soft btn-sm" aria-label="Save product"><BookmarkIcon width={15} height={15} /> Save</button>
-        <button onClick={() => save("wishlist")} className="btn-soft btn-sm" aria-label="Add to wishlist"><HeartIcon width={15} height={15} /> Wishlist</button>
-        {p.url && /^https?:\/\//.test(p.url) && <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-auto text-xs font-medium text-rose">View ↗</a>}
-      </div>
-      {msg && <p className="mt-2 text-xs text-cocoa-soft">{msg}</p>}
-    </div>
+    </article>
   );
 }
 
@@ -166,7 +244,8 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
   const { user } = useUser();
   const [concern, setConcern] = useState<string>("");
   const [budget, setBudget] = useState<Budget | "">("");
-  const [scope, setScope] = useState<"all" | "global" | "pk">("all");
+  const [scope, setScope] = useState<"all" | "intl_makeup" | "global" | "pk">("intl_makeup");
+  const [luxBrand, setLuxBrand] = useState<string>("");
   const [category, setCategory] = useState<string>("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
@@ -191,6 +270,7 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
     if (concern) sp.set("concern", concern);
     if (budget) sp.set("budget", budget);
     if (scope !== "all") sp.set("scope", scope);
+    if (scope === "intl_makeup" && luxBrand) sp.set("brand", luxBrand);
     if (category) sp.set("category", category);
     if (q.trim()) sp.set("q", q.trim());
     if (nextPage > 0) sp.set("page", String(nextPage));
@@ -199,12 +279,12 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
       setPage(nextPage);
       setData((prev) => (append && prev ? { budgetNote: res.budgetNote, items: [...prev.items, ...res.items] } : res));
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  }, [concern, budget, scope, category, q]);
+  }, [concern, budget, scope, luxBrand, category, q]);
 
   useEffect(() => {
     if (!status.db || (!status.products && !status.pakistani_products)) return;
     search(0, false);
-  }, [concern, budget, scope, category, status.db, status.products, status.pakistani_products]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [concern, budget, scope, luxBrand, category, status.db, status.products, status.pakistani_products]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!status.db || (!status.products && !status.pakistani_products))
     return <EmptyState kind="products" title="No products yet" body="The product database hasn't been loaded. Once Open Beauty Facts and the Pakistani products list are imported, you can search by concern and budget here." />;
@@ -213,13 +293,20 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          {([["all", "All products"], ["global", "International"], ["pk", "Pakistani brands"]] as const).map(([v, label]) => (
+          {([
+            ["intl_makeup", "International makeup"],
+            ["all", "All products"],
+            ["pk", "Pakistani brands"],
+            ["global", "All international"],
+          ] as const).map(([v, label]) => (
             <button
               key={v}
               type="button"
               onClick={() => {
                 setScope(v);
-                if (v === "global" && budget) setBudget("");
+                if (v !== "intl_makeup") setLuxBrand("");
+                if ((v === "global" || v === "intl_makeup") && budget) setBudget("");
+                if (v === "intl_makeup") setCategory("");
               }}
               className={scope === v ? "chip-on" : "chip-off"}
             >
@@ -250,29 +337,79 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
         <div><label className="label" htmlFor="category">Category</label>
           <select id="category" className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
-            <option value="cleanser">Cleansers</option>
-            <option value="serum">Serums</option>
-            <option value="moisturi">Moisturisers</option>
-            <option value="sun">Sunscreens</option>
-            <option value="makeup">Makeup (Lips, Blush, Base)</option>
+            {scope === "intl_makeup" ? (
+              <>
+                <option value="lips">Lips (Lipsticks, Oils &amp; Tints)</option>
+                <option value="cheeks">Cheeks (Blush, Bronzer &amp; Glow)</option>
+                <option value="face">Complexion (Foundations &amp; Concealers)</option>
+              </>
+            ) : (
+              <>
+                <option value="cleanser">Cleansers</option>
+                <option value="serum">Serums</option>
+                <option value="moisturi">Moisturisers</option>
+                <option value="sun">Sunscreens</option>
+                <option value="makeup">Makeup (Lips, Blush, Base)</option>
+              </>
+            )}
           </select></div>
         <div><label className="label" htmlFor="budget">Budget</label>
           <select id="budget" className="input" value={budget} onChange={(e) => {
             const val = e.target.value as Budget | "";
             setBudget(val);
-            if (val && scope === "global") setScope("all");
+            if (val && (scope === "global" || scope === "intl_makeup")) setScope("all");
           }}>
             <option value="">Any budget</option>
             {(Object.keys(BUDGETS) as Budget[]).map((b) => <option key={b} value={b}>{BUDGETS[b].label}</option>)}
           </select></div>
-        <div><label className="label" htmlFor="q">Name or brand</label><input id="q" className="input" value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} placeholder="e.g. CeraVe, Conatural" /></div>
+        <div><label className="label" htmlFor="q">Name or brand</label><input id="q" className="input" value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} placeholder={scope === "intl_makeup" ? "e.g. Dior, Chanel, Charlotte Tilbury, NARS" : "e.g. CeraVe, Conatural"} /></div>
         <button className="btn-primary" disabled={busy}>{busy ? "Searching…" : "Find products"}</button>
       </form>
+      {scope === "intl_makeup" && (
+        <div className="rounded-3xl border border-rose-light/60 bg-white/90 p-5 shadow-soft">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <p className="eyebrow">Luxury Boutique Edit</p>
+              <p className="mt-0.5 text-xs text-cocoa-soft">Curated studio catalog of iconic luxury makeup houses from our verified database.</p>
+            </div>
+            {luxBrand && (
+              <button type="button" onClick={() => setLuxBrand("")} className="text-xs font-medium text-rose hover:underline">
+                Show all luxury brands
+              </button>
+            )}
+          </div>
+          <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
+            <button type="button" onClick={() => setLuxBrand("")} className={!luxBrand ? "chip-on whitespace-nowrap py-1.5 text-xs" : "chip-off whitespace-nowrap py-1.5 text-xs"}>
+              All Luxury
+            </button>
+            {LUXURY_BRAND_PILLS.map((b) => (
+              <button
+                key={b}
+                type="button"
+                onClick={() => setLuxBrand(luxBrand === b ? "" : b)}
+                className={luxBrand === b ? "chip-on whitespace-nowrap py-1.5 text-xs" : "chip-off whitespace-nowrap py-1.5 text-xs"}
+              >
+                {b}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {concern && <p className="text-xs text-cocoa-soft">Matching products whose ingredient list contains: {CONCERN_KEYWORDS[concern].include.join(", ")}{CONCERN_KEYWORDS[concern].exclude ? ` — and excluding ${CONCERN_KEYWORDS[concern].exclude!.join(", ")}` : ""}.</p>}
       {data?.budgetNote && <Notice>{data.budgetNote}</Notice>}
       {err && <Notice tone="error">{err}</Notice>}
       {busy && !data ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-44" />)}</div> : data && (
-        data.items.length === 0 ? <EmptyState kind="products" title="No matches" body="No products in our database match these filters. Try a different concern, category, or budget." /> : (
+        data.items.length === 0 ? (
+          scope === "intl_makeup" ? (
+            <EmptyState
+              kind="products"
+              title="No high-end products found yet"
+              body="No matching luxury makeup entries were found for these filters in the current database. Try clearing filters, or import additional Open Beauty Facts / luxury makeup CSV rows with scripts/import-csv.mjs."
+            />
+          ) : (
+            <EmptyState kind="products" title="No matches" body="No products in our database match these filters. Try a different concern, category, or budget." />
+          )
+        ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {data.items.map((p) => <ProductCard key={`${p.source}-${p.id}`} p={p} inCompare={compare.some((c) => c.id === p.id && c.source === p.source)} onCompare={onCompare} />)}
