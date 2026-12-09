@@ -24,8 +24,10 @@ export const EXCLUDE_VINCE_HAIR_DYE_GLOBAL_SQL = `NOT (
   )
 )`;
 
-// Curated studio-packshot luxury products (verified Sephora/Ulta high-res product images).
+// Curated studio-packshot luxury makeup, Sephora skincare, and Korean K-Beauty products.
 export const CURATED_LUXURY_SQL = `coalesce(code, '') LIKE 'lux:%'`;
+export const KOREAN_SKINCARE_SQL = `coalesce(code, '') LIKE 'kbeauty:%'`;
+export const SEPHORA_SKINCARE_SQL = `(coalesce(code, '') LIKE 'sephskin:%' OR coalesce(code, '') LIKE 'kbeauty:%')`;
 
 // High-end / luxury makeup brands allowlist (strict word boundaries to avoid false positives).
 export const LUXURY_BRANDS_SQL = `(
@@ -66,4 +68,39 @@ export const LUXURY_BRAND_PILLS = [
   "Lancôme",
   "Pat McGrath Labs",
   "Givenchy",
+] as const;
+
+export const SEPHORA_SKINCARE_BRAND_PILLS = [
+  "Glow Recipe",
+  "Tatcha",
+  "Summer Fridays",
+  "The Ordinary",
+  "Paula's Choice",
+  "Supergoop!",
+  "Caudalie",
+  "Drunk Elephant",
+  "La Mer",
+  "Kiehl's",
+  "rhode",
+  "LANEIGE",
+  "COSRX",
+  "ANUA",
+  "SKIN1004",
+  "Beauty of Joseon",
+  "innisfree",
+  "Dr. Jart+",
+  "Sulwhasoo",
+  "belif",
+] as const;
+
+export const KBEAUTY_BRAND_PILLS = [
+  "LANEIGE",
+  "COSRX",
+  "ANUA",
+  "SKIN1004",
+  "Beauty of Joseon",
+  "innisfree",
+  "Dr. Jart+",
+  "Sulwhasoo",
+  "belif",
 ] as const;

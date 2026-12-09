@@ -4,14 +4,15 @@ import { EmptyState, Notice, Tabs } from "@/components/ui";
 import { BookmarkIcon, HeartIcon } from "@/components/icons";
 import { useUser } from "@/components/UserProvider";
 import { BUDGETS, CONCERN_KEYWORDS, irritantReason, type Budget } from "@/lib/beauty-data";
-import { LUXURY_BRAND_PILLS } from "@/lib/product-filters";
+import { KBEAUTY_BRAND_PILLS, LUXURY_BRAND_PILLS, SEPHORA_SKINCARE_BRAND_PILLS } from "@/lib/product-filters";
 import { api } from "@/lib/client";
 
 type TabKey = "ingredients" | "finder" | "compare" | "pakistan";
 type Status = { db: boolean; ingredients: boolean; products: boolean; pakistani_products: boolean };
 type Product = {
   id: number; source: "products" | "pakistani_products"; name: string; brand: string | null; category: string | null; ingredients_text: string | null;
-  price: number | null; currency: string | null; image_url: string | null; url: string | null; extra: string | null; matched?: string[]; is_luxury?: boolean;
+  price: number | null; currency: string | null; image_url: string | null; url: string | null; extra: string | null; matched?: string[];
+  is_luxury?: boolean; collection?: "luxury" | "sephskin" | "kbeauty" | null;
 };
 type Ref = { source: Product["source"]; id: number };
 
@@ -125,7 +126,7 @@ function cleanCategoryLabel(category: string | null) {
   const parts = category
     .split(",")
     .map((s) => s.trim())
-    .filter((s) => s && !/^(makeup|luxury|beauty|cosmetics|open-beauty-facts|non-food-products)$/i.test(s));
+    .filter((s) => s && !/^(makeup|skincare|luxury|sephora skincare|korean skincare|k-beauty|beauty|cosmetics|open-beauty-facts|non-food-products)$/i.test(s));
   return parts.slice(0, 2).join(" · ") || category.split(",")[0]?.trim() || null;
 }
 
@@ -135,7 +136,17 @@ function ProductCard({ p, inCompare, onCompare }: { p: Product; inCompare: boole
   const [imgBroken, setImgBroken] = useState(false);
   const flags = (p.ingredients_text ?? "").split(",").map((s) => s.trim()).filter((s) => irritantReason(s)).length;
   const catLabel = cleanCategoryLabel(p.category);
-  const isLux = Boolean(p.is_luxury);
+  const badgeText =
+    p.collection === "kbeauty"
+      ? "K-Beauty Edit"
+      : p.collection === "sephskin"
+      ? "Sephora Skincare"
+      : p.is_luxury || p.collection === "luxury"
+      ? "Luxury Edit"
+      : p.source === "pakistani_products"
+      ? "Pakistani Brand"
+      : "International";
+  const isCurated = Boolean(p.is_luxury || p.collection);
 
   async function save(kind: "product" | "wishlist") {
     if (!user) return setMsg("Log in to save products.");
@@ -151,14 +162,16 @@ function ProductCard({ p, inCompare, onCompare }: { p: Product; inCompare: boole
       <div className="relative flex h-56 w-full items-center justify-center overflow-hidden bg-gradient-to-b from-white via-white to-[#FFF8F2]/60 p-5">
         <span
           className={`absolute left-3.5 top-3.5 z-10 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${
-            isLux
+            p.collection === "kbeauty"
+              ? "border border-rose-light bg-blush/90 text-rose"
+              : isCurated
               ? "border border-[#E8D5C4] bg-[#FFF8F2] text-cocoa"
               : p.source === "pakistani_products"
               ? "bg-blush text-rose"
               : "bg-cream text-cocoa-soft"
           }`}
         >
-          {isLux ? "Luxury Edit" : p.source === "pakistani_products" ? "Pakistani Brand" : "International"}
+          {badgeText}
         </span>
         <button
           type="button"
@@ -244,7 +257,7 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
   const { user } = useUser();
   const [concern, setConcern] = useState<string>("");
   const [budget, setBudget] = useState<Budget | "">("");
-  const [scope, setScope] = useState<"all" | "intl_makeup" | "global" | "pk">("intl_makeup");
+  const [scope, setScope] = useState<"sephora_skincare" | "korean_skincare" | "intl_makeup" | "all" | "global" | "pk">("sephora_skincare");
   const [luxBrand, setLuxBrand] = useState<string>("");
   const [category, setCategory] = useState<string>("");
   const [q, setQ] = useState("");
@@ -270,7 +283,7 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
     if (concern) sp.set("concern", concern);
     if (budget) sp.set("budget", budget);
     if (scope !== "all") sp.set("scope", scope);
-    if (scope === "intl_makeup" && luxBrand) sp.set("brand", luxBrand);
+    if ((scope === "intl_makeup" || scope === "sephora_skincare" || scope === "korean_skincare") && luxBrand) sp.set("brand", luxBrand);
     if (category) sp.set("category", category);
     if (q.trim()) sp.set("q", q.trim());
     if (nextPage > 0) sp.set("page", String(nextPage));
@@ -294,19 +307,20 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {([
-            ["intl_makeup", "International makeup"],
-            ["all", "All products"],
-            ["pk", "Pakistani brands"],
-            ["global", "All international"],
+            ["sephora_skincare", "Sephora Skincare"],
+            ["korean_skincare", "Korean Skincare (K-Beauty)"],
+            ["intl_makeup", "International Makeup"],
+            ["pk", "Pakistani Brands"],
+            ["all", "All Products"],
           ] as const).map(([v, label]) => (
             <button
               key={v}
               type="button"
               onClick={() => {
                 setScope(v);
-                if (v !== "intl_makeup") setLuxBrand("");
-                if ((v === "global" || v === "intl_makeup") && budget) setBudget("");
-                if (v === "intl_makeup") setCategory("");
+                setLuxBrand("");
+                if (v !== "pk" && v !== "all" && budget) setBudget("");
+                setCategory("");
               }}
               className={scope === v ? "chip-on" : "chip-off"}
             >
@@ -357,32 +371,40 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
           <select id="budget" className="input" value={budget} onChange={(e) => {
             const val = e.target.value as Budget | "";
             setBudget(val);
-            if (val && (scope === "global" || scope === "intl_makeup")) setScope("all");
+            if (val && scope !== "pk" && scope !== "all") setScope("all");
           }}>
             <option value="">Any budget</option>
             {(Object.keys(BUDGETS) as Budget[]).map((b) => <option key={b} value={b}>{BUDGETS[b].label}</option>)}
           </select></div>
-        <div><label className="label" htmlFor="q">Name or brand</label><input id="q" className="input" value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} placeholder={scope === "intl_makeup" ? "e.g. Dior, Chanel, Charlotte Tilbury, NARS" : "e.g. CeraVe, Conatural"} /></div>
+        <div><label className="label" htmlFor="q">Name or brand</label><input id="q" className="input" value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} placeholder={scope === "korean_skincare" ? "e.g. LANEIGE, COSRX, ANUA, Beauty of Joseon" : scope === "sephora_skincare" ? "e.g. Glow Recipe, Tatcha, The Ordinary, LANEIGE" : scope === "intl_makeup" ? "e.g. Dior, Chanel, rhode, Rare Beauty" : "e.g. CeraVe, Conatural"} /></div>
         <button className="btn-primary" disabled={busy}>{busy ? "Searching…" : "Find products"}</button>
       </form>
-      {scope === "intl_makeup" && (
+      {(scope === "sephora_skincare" || scope === "korean_skincare" || scope === "intl_makeup") && (
         <div className="rounded-3xl border border-rose-light/60 bg-white/90 p-5 shadow-soft">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <p className="eyebrow">Luxury Boutique Edit</p>
-              <p className="mt-0.5 text-xs text-cocoa-soft">Curated studio catalog of iconic luxury makeup houses from our verified database.</p>
+              <p className="eyebrow">
+                {scope === "korean_skincare" ? "Korean Skincare · K-Beauty Edit" : scope === "sephora_skincare" ? "Sephora Skincare & K-Beauty Edit" : "Luxury Makeup Boutique Edit"}
+              </p>
+              <p className="mt-0.5 text-xs text-cocoa-soft">
+                {scope === "korean_skincare"
+                  ? "Iconic Korean skincare essentials for hydration, glass-skin glow, and gentle barrier care."
+                  : scope === "sephora_skincare"
+                  ? "Curated Sephora skincare bestsellers and Korean K-Beauty icons with verified studio product imagery."
+                  : "Curated studio catalog of iconic luxury makeup houses from our verified database."}
+              </p>
             </div>
             {luxBrand && (
               <button type="button" onClick={() => setLuxBrand("")} className="text-xs font-medium text-rose hover:underline">
-                Show all luxury brands
+                Show all brands
               </button>
             )}
           </div>
           <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
             <button type="button" onClick={() => setLuxBrand("")} className={!luxBrand ? "chip-on whitespace-nowrap py-1.5 text-xs" : "chip-off whitespace-nowrap py-1.5 text-xs"}>
-              All Luxury
+              {scope === "korean_skincare" ? "All K-Beauty" : scope === "sephora_skincare" ? "All Skincare" : "All Luxury"}
             </button>
-            {LUXURY_BRAND_PILLS.map((b) => (
+            {(scope === "korean_skincare" ? KBEAUTY_BRAND_PILLS : scope === "sephora_skincare" ? SEPHORA_SKINCARE_BRAND_PILLS : LUXURY_BRAND_PILLS).map((b) => (
               <button
                 key={b}
                 type="button"

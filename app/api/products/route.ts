@@ -5,7 +5,9 @@ import {
   CURATED_LUXURY_SQL,
   EXCLUDE_VINCE_HAIR_DYE_GLOBAL_SQL,
   EXCLUDE_VINCE_HAIR_DYE_PK_SQL,
+  KOREAN_SKINCARE_SQL,
   LUXURY_MAKEUP_SQL,
+  SEPHORA_SKINCARE_SQL,
 } from "@/lib/product-filters";
 
 export const dynamic = "force-dynamic";
@@ -23,14 +25,21 @@ type Row = {
   url: string | null;
   extra: string | null;
   is_luxury?: boolean;
+  collection?: "luxury" | "sephskin" | "kbeauty" | null;
 };
 
 const BASE_GLOBAL = `SELECT id, 'products' AS source, product_name AS name, brands AS brand, categories AS category, ingredients_text,
   price::float AS price, currency, image_url, url, coalesce(quantity, countries) AS extra,
-  (coalesce(code, '') LIKE 'lux:%') AS is_luxury FROM products`;
+  (coalesce(code, '') LIKE 'lux:%') AS is_luxury,
+  CASE
+    WHEN coalesce(code, '') LIKE 'kbeauty:%' THEN 'kbeauty'
+    WHEN coalesce(code, '') LIKE 'sephskin:%' THEN 'sephskin'
+    WHEN coalesce(code, '') LIKE 'lux:%' THEN 'luxury'
+    ELSE NULL
+  END AS collection FROM products`;
 const BASE_PK = `SELECT id, 'pakistani_products' AS source, name, brand, category, ingredients_text,
   price_pkr::float AS price, 'PKR' AS currency, image_url, url, coalesce(size, where_to_buy) AS extra,
-  false AS is_luxury FROM pakistani_products`;
+  false AS is_luxury, NULL AS collection FROM pakistani_products`;
 
 const LUXURY_ORDER_SQL = `CASE
   WHEN lower(coalesce(brands,'')) LIKE '%dior%' THEN 1
@@ -159,7 +168,37 @@ export const GET = handle(async (req: Request) => {
   };
 
   let items: Row[] = [];
-  if (scope === "intl_makeup") {
+  if (scope === "sephora_skincare") {
+    if (hasGlobal && !budget) {
+      const b = build(
+        BASE_GLOBAL,
+        "product_name",
+        "brands",
+        "price",
+        "categories",
+        false,
+        [EXCLUDE_VINCE_HAIR_DYE_GLOBAL_SQL, SEPHORA_SKINCARE_SQL],
+        `(coalesce(code,'') NOT LIKE 'sephskin:%'), brands, product_name`,
+        40
+      );
+      items = items.concat(await query<Row>(b.sql, b.params));
+    }
+  } else if (scope === "korean_skincare") {
+    if (hasGlobal && !budget) {
+      const b = build(
+        BASE_GLOBAL,
+        "product_name",
+        "brands",
+        "price",
+        "categories",
+        false,
+        [EXCLUDE_VINCE_HAIR_DYE_GLOBAL_SQL, KOREAN_SKINCARE_SQL],
+        `brands, product_name`,
+        40
+      );
+      items = items.concat(await query<Row>(b.sql, b.params));
+    }
+  } else if (scope === "intl_makeup") {
     if (hasGlobal && !budget) {
       // Show crisp verified studio luxury packshots by default (no blurry OBF phone photos);
       // include broader luxury matches only when searching with a custom query.
@@ -187,8 +226,8 @@ export const GET = handle(async (req: Request) => {
         "categories",
         false,
         [EXCLUDE_VINCE_HAIR_DYE_GLOBAL_SQL],
-        `(coalesce(code,'') NOT LIKE 'lux:%'), ${LUXURY_ORDER_SQL}, (image_url IS NULL), product_name`,
-        scope === "global" ? 24 : 12
+        `CASE WHEN coalesce(code,'') LIKE 'sephskin:%' THEN 0 WHEN coalesce(code,'') LIKE 'kbeauty:%' THEN 1 WHEN coalesce(code,'') LIKE 'lux:%' THEN 2 ELSE 3 END, ${LUXURY_ORDER_SQL}, (image_url IS NULL), product_name`,
+        scope === "global" ? 24 : 16
       );
       items = items.concat(await query<Row>(b.sql, b.params));
     }
