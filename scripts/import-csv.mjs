@@ -64,11 +64,27 @@ const MAPS = {
     image_url: ["image_url", "imgsrc", "img_src", "image"],
     url: ["url", "link"],
   },
+  makeup_shades: {
+    brand: ["brand", "brands"],
+    product: ["product", "product_name"],
+    shade_name: ["shade_name", "shade", "name"],
+    category: ["category", "type"],
+    hex: ["hex", "hex_code", "color", "colour"],
+    finish: ["finish"],
+    undertone: ["undertone"],
+    source: ["source"],
+  },
 };
-const REQUIRED = { ingredients: ["inci_name"], products: ["product_name"], pakistani_products: ["name", "brand"], skin_tones: ["hex"] };
+const REQUIRED = {
+  ingredients: ["inci_name"],
+  products: ["product_name"],
+  pakistani_products: ["name", "brand"],
+  skin_tones: ["hex"],
+  makeup_shades: ["brand", "shade_name", "category", "hex"],
+};
 
 if (!MAPS[table] || !file) {
-  console.error("Usage: npm run db:import -- <ingredients|products|pakistani_products|skin_tones> <file.csv[.gz]> [--replace] [--require-ingredients]");
+  console.error("Usage: npm run db:import -- <ingredients|products|pakistani_products|skin_tones|makeup_shades> <file.csv[.gz]> [--replace] [--require-ingredients]");
   process.exit(1);
 }
 if (!process.env.DATABASE_URL) { console.error("DATABASE_URL is not set."); process.exit(1); }
@@ -182,6 +198,16 @@ for await (const record of parser) {
         obj.undertone = h >= 62 && lab.a < 10 ? "olive" : h >= 56 ? "warm" : h <= 46 ? "cool" : "neutral";
       }
     }
+  }
+  if (table === "makeup_shades") {
+    const rawHex = String(obj.hex).trim();
+    const m = /^#?([0-9a-f]{6})$/i.exec(rawHex);
+    if (!m) { skipped++; continue; }
+    obj.hex = `#${m[1].toUpperCase()}`;
+    const cat = String(obj.category).trim().toLowerCase();
+    const normCat = /lip/.test(cat) ? "lipstick" : /blush|cheek/.test(cat) ? "blush" : /found|base|tint/.test(cat) ? "foundation" : /eye|shadow/.test(cat) ? "eyeshadow" : cat;
+    if (!["lipstick", "blush", "foundation", "eyeshadow"].includes(normCat)) { skipped++; continue; }
+    obj.category = normCat;
   }
   batch.push(cols.map((c) => obj[c] ?? null));
   if (batch.length >= 500) await flush();

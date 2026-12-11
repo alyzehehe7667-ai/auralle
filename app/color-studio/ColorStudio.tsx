@@ -10,7 +10,8 @@ import { analyzeImage, NoFaceError } from "@/lib/face-analysis";
 import { deltaE, itaCategory, ita as itaOf, textOn, type Lab, type Undertone } from "@/lib/color";
 import { FACE_SHAPES, OCCASIONS, SEASONS, TUTORIALS, seasonFor, type Contrast, type FaceShape, type OccasionKey, type TutorialKey } from "@/lib/beauty-data";
 import { api, localGet, localSet, type StoredScan } from "@/lib/client";
-import { TryOn } from "./TryOn";
+import { BrandShadesModal, type BrandShadeItem } from "@/components/BrandShadesModal";
+import { TryOn, type IncomingShade } from "./TryOn";
 
 type TabKey = "analysis" | "foundation" | "international" | "tryon" | "face" | "occasion" | "tutorials";
 type ToneInfo = { hex: string; lab: Lab; undertone: Undertone; faceShape?: string | null; source: string };
@@ -56,6 +57,28 @@ export function ColorStudio() {
   const [faceMap, setFaceMap] = useState(FACE_SHAPES);
   const [occasionsMap, setOccasionsMap] = useState(OCCASIONS);
   const [tutorialsMap, setTutorialsMap] = useState(TUTORIALS);
+  const [incomingShade, setIncomingShade] = useState<IncomingShade | null>(() => {
+    const hex = params.get("shadeHex");
+    const name = params.get("shadeName");
+    const brand = params.get("shadeBrand");
+    const cat = params.get("shadeCat");
+    if (hex && name && brand && cat && ["lipstick", "blush", "foundation", "eyeshadow"].includes(cat)) {
+      return {
+        hex,
+        shade_name: name,
+        brand,
+        product: params.get("shadeProduct"),
+        category: cat as IncomingShade["category"],
+        finish: params.get("shadeFinish"),
+      };
+    }
+    return null;
+  });
+
+  function launchTryOnShade(shade: IncomingShade) {
+    setIncomingShade(shade);
+    setTab("tryon");
+  }
 
   useEffect(() => {
     fetch("/api/content").then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -112,8 +135,8 @@ export function ColorStudio() {
         <Analysis loaded={loaded} tone={tone} setTone={setTone} quiz={quiz} setQuiz={setQuiz} undertone={undertone} season={season} seasonsMap={seasonsMap} />
       )}
       {tab === "foundation" && <Foundation tone={tone} onScan={() => setTab("analysis")} />}
-      {tab === "international" && <InternationalMakeup tone={tone} />}
-      {tab === "tryon" && <TryOn season={season} tone={tone} />}
+      {tab === "international" && <InternationalMakeup tone={tone} onTryShade={launchTryOnShade} />}
+      {tab === "tryon" && <TryOn season={season} tone={tone} incomingShade={incomingShade} />}
       {tab === "face" && <FaceGuide detected={(tone?.faceShape as FaceShape) ?? null} faceMap={faceMap} />}
       {tab === "occasion" && <Occasions season={season} occasionsMap={occasionsMap} seasonsMap={seasonsMap} />}
       {tab === "tutorials" && <Tutorials tutorialsMap={tutorialsMap} />}
@@ -462,9 +485,10 @@ function MakeupProdImage({ imageUrl, label }: { imageUrl: string | null; label: 
   );
 }
 
-function InternationalMakeup({ tone }: { tone: ToneInfo | null }) {
+function InternationalMakeup({ tone, onTryShade }: { tone: ToneInfo | null; onTryShade: (s: IncomingShade) => void }) {
   const { user } = useUser();
   const [mode, setMode] = useState<"shades" | "products">("shades");
+  const [shadeTarget, setShadeTarget] = useState<{ brand: string; product: string } | null>(null);
   const [brands, setBrands] = useState<string[]>([]);
   const [brand, setBrand] = useState("");
   const [undertone, setUndertone] = useState("");
@@ -586,7 +610,22 @@ function InternationalMakeup({ tone }: { tone: ToneInfo | null }) {
                           {s.undertone && <span className="rounded-full bg-blush px-2 py-0.5 capitalize text-rose">{s.undertone}</span>}
                           <span className="rounded-full bg-cream px-2 py-0.5 text-cocoa-soft">{s.hex}</span>
                           {de != null && <span className="rounded-full bg-cream px-2 py-0.5 text-cocoa">ΔE {de}</span>}
-                          {s.url && /^https?:\/\//.test(s.url) && <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-auto font-medium text-rose">View ↗</a>}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onTryShade({
+                                brand: s.brand ?? "Foundation",
+                                product: s.product,
+                                shade_name: s.shade_name ?? s.hex,
+                                category: "foundation",
+                                hex: s.hex,
+                              })
+                            }
+                            className="ml-auto rounded-full bg-blush px-2.5 py-0.5 font-medium text-rose hover:bg-rose hover:text-white"
+                          >
+                            Try on
+                          </button>
+                          {s.url && /^https?:\/\//.test(s.url) && <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="font-medium text-rose">View ↗</a>}
                         </div>
                       </div>
                     </div>
@@ -635,6 +674,11 @@ function InternationalMakeup({ tone }: { tone: ToneInfo | null }) {
                       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
                         <button type="button" onClick={() => saveProd(p, "product")} className="btn-soft btn-sm">Save</button>
                         <button type="button" onClick={() => saveProd(p, "wishlist")} className="btn-ghost btn-sm">Wishlist</button>
+                        {p.brand && (
+                          <button type="button" onClick={() => setShadeTarget({ brand: p.brand!, product: p.name })} className="btn-ghost btn-sm text-rose">
+                            Shades · Try on
+                          </button>
+                        )}
                         {p.url && /^https?:\/\//.test(p.url) && <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-auto text-xs font-medium text-rose hover:underline">View ↗</a>}
                       </div>
                       {savedMsg[p.id] && <p className="mt-2 text-xs text-cocoa-soft">{savedMsg[p.id]}</p>}
@@ -650,6 +694,14 @@ function InternationalMakeup({ tone }: { tone: ToneInfo | null }) {
             </>
           )}
         </>
+      )}
+      {shadeTarget && (
+        <BrandShadesModal
+          brand={shadeTarget.brand}
+          product={shadeTarget.product}
+          onClose={() => setShadeTarget(null)}
+          onDirectTryOn={(s: BrandShadeItem) => onTryShade(s)}
+        />
       )}
     </div>
   );

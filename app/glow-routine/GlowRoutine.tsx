@@ -60,10 +60,26 @@ export function GlowRoutine() {
       .catch(() => {});
   }, []);
 
-  // Prefill from profile -> latest scan
+  // Prefill from URL query params (from Skin Scan) -> profile -> latest scan
   useEffect(() => {
     if (loading) return;
     (async () => {
+      const sp = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      const urlSkin = sp?.get("skinType") as SkinType | null;
+      const urlConcerns = (sp?.get("concerns") ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter((c) => EXPANDED_CONCERNS.some((x) => x.v === c)) as Concern[];
+      if (urlSkin && SKIN_TYPES.includes(urlSkin)) {
+        setSkinType(urlSkin);
+        setGlassVariant(urlSkin === "oily" ? "oily" : urlSkin === "sensitive" ? "sensitive" : "dry");
+        if (urlConcerns.length) setConcerns(urlConcerns);
+        setSource("your Skin Scan report");
+        const firstUrl = urlConcerns.find((c) => c in CONCERN_CARE) as keyof typeof CONCERN_CARE | undefined;
+        if (firstUrl) setCare(firstUrl);
+        return;
+      }
+
       const scan = localGet<StoredScan | null>("latestScan", null);
       let st: SkinType | null = null;
       let cs: Concern[] = [];

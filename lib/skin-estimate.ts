@@ -8,6 +8,11 @@ export type QuizAnswers = {
   reactions?: "never" | "sometimes" | "often";
   spots?: "no" | "yes";
   pores?: "small" | "nose" | "large";
+  // 4 quick acne-pattern questions
+  blemishPain?: "no" | "mild" | "painful";
+  blemishPus?: "none" | "clogged" | "pus";
+  blemishDuration?: "occasional" | "weeks" | "months";
+  blemishCycle?: "no" | "yes" | "na";
 };
 
 export const QUIZ: { key: keyof QuizAnswers; q: string; options: { v: string; label: string }[] }[] = [
@@ -32,6 +37,57 @@ export const QUIZ: { key: keyof QuizAnswers; q: string; options: { v: string; la
     { v: "no", label: "Not really" }, { v: "yes", label: "Yes" } ] },
 ];
 
+export const ACNE_QUICK_QUESTIONS: { key: "blemishPain" | "blemishPus" | "blemishDuration" | "blemishCycle"; q: string; options: { v: string; label: string }[] }[] = [
+  {
+    key: "blemishPain",
+    q: "Are any spots painful, deep or tender to touch?",
+    options: [
+      { v: "no", label: "Not painful" },
+      { v: "mild", label: "Mildly tender" },
+      { v: "painful", label: "Painful / deep" },
+    ],
+  },
+  {
+    key: "blemishPus",
+    q: "Do spots look pus-filled or mostly clogged pores?",
+    options: [
+      { v: "none", label: "Neither / rarely" },
+      { v: "clogged", label: "Blackheads / whiteheads" },
+      { v: "pus", label: "Red or pus-filled" },
+    ],
+  },
+  {
+    key: "blemishDuration",
+    q: "How long have breakouts been lasting?",
+    options: [
+      { v: "occasional", label: "Occasional (days)" },
+      { v: "weeks", label: "A few weeks" },
+      { v: "months", label: "Months / persistent or scarring" },
+    ],
+  },
+  {
+    key: "blemishCycle",
+    q: "Do breakouts get worse before periods (often chin/jawline)?",
+    options: [
+      { v: "no", label: "No" },
+      { v: "yes", label: "Yes, flares cyclically" },
+      { v: "na", label: "Not applicable" },
+    ],
+  },
+];
+
+export type IssueGuideKey =
+  | "clogged"
+  | "bumps"
+  | "hormonal"
+  | "deep"
+  | "marks"
+  | "oily"
+  | "dry"
+  | "sensitive"
+  | "redness"
+  | "texture";
+
 export type SkinEstimate = {
   skinType: SkinType;
   sensitive: boolean;
@@ -39,17 +95,17 @@ export type SkinEstimate = {
   dryness: number;
   concerns: { key: Concern; label: string; level: "low" | "moderate" | "high"; source: string }[];
   issueKeys: IssueGuideKey[];
+  needsDermatologist: boolean;
+  dermatologistReason: string | null;
 };
-
-export type IssueGuideKey = "clogged" | "bumps" | "deep" | "marks" | "oily" | "dry" | "sensitive" | "redness" | "texture";
 
 export type IssueGuide = {
   key: IssueGuideKey;
-  category: "Acne & Breakout Pattern" | "Skin Issue";
+  category: "Common Blemish Pattern" | "Skin Issue";
   title: string;
-  summary: string;
-  causes: string[];
-  solutions: string[];
+  summary: string; // "What we noticed"
+  causes: string[]; // "Common reasons"
+  solutions: string[]; // "What can help"
   ingredients: string[];
   concernFilter: "acne" | "oily" | "dry" | "sensitive" | "pigmentation" | "sun";
   seeDoctor?: string;
@@ -58,108 +114,205 @@ export type IssueGuide = {
 export const ISSUE_GUIDES: Record<IssueGuideKey, IssueGuide> = {
   clogged: {
     key: "clogged",
-    category: "Acne & Breakout Pattern",
-    title: "Comedonal Breakouts (Blackheads & Whiteheads)",
-    summary: "Small white bumps or dark open pores usually around the nose, forehead or chin.",
-    causes: ["Excess sebum mixing with dead skin cells inside pores", "Heavy or pore-clogging creams and unremoved sunscreen", "Skipping gentle evening cleansing"],
-    solutions: ["Double-cleanse gently at night if wearing SPF or makeup", "Use a BHA (salicylic acid) 2–3 nights a week", "Choose lightweight, non-comedogenic gel moisturisers"],
-    ingredients: ["Salicylic acid (BHA)", "Niacinamide", "Zinc PCA"],
+    category: "Common Blemish Pattern",
+    title: "Blackheads & Whiteheads (Clogged Pores)",
+    summary: "Small white closed bumps (whiteheads) or darkened open pores (blackheads), commonly across the nose, forehead, or chin.",
+    causes: [
+      "Excess natural oil (sebum) mixing with dead skin cells inside pores",
+      "Heavy, pore-clogging creams or sunscreen/makeup not removed gently at night",
+      "Humid weather, sweat, or harsh scrubs irritating pore linings",
+    ],
+    solutions: [
+      "Wash gently twice daily with a low-pH cleanser (no gritty scrubs)",
+      "Introduce salicylic acid (BHA) slowly a few nights a week to keep pores clear",
+      "Use a lightweight, non-comedogenic moisturizer and daily sunscreen; patch test new products",
+    ],
+    ingredients: ["Gentle cleanser", "Salicylic acid (BHA)", "Niacinamide", "Non-comedogenic moisturizer", "Sunscreen"],
     concernFilter: "acne",
   },
   bumps: {
     key: "bumps",
-    category: "Acne & Breakout Pattern",
-    title: "Inflammatory Surface Breakouts (Red Pimples)",
-    summary: "Tender red bumps or white-centred pimples caused by pore inflammation.",
-    causes: ["Clogged pores combined with skin bacteria and inflammation", "Over-scrubbing or harsh foaming cleansers irritating the barrier", "Picking blemishes or dirty pillowcases/phone screens"],
-    solutions: ["Do not pick or squeeze — use hydrocolloid pimple patches instead", "Introduce one calming active (azelaic acid or niacinamide) slowly", "Keep routine short: gentle cleanser, light moisturiser, daily SPF"],
-    ingredients: ["Azelaic acid", "Salicylic acid", "Niacinamide", "Benzoyl peroxide (spot use)"],
+    category: "Common Blemish Pattern",
+    title: "Inflamed Pimples (Red or Pus-Filled Spots)",
+    summary: "Red, raised or white-centred tender spots that appear when clogged pores become inflamed.",
+    causes: [
+      "Clogged pores combined with skin bacteria and natural immune inflammation",
+      "Picking or squeezing spots, which pushes irritation deeper",
+      "Stress, friction from masks/pillowcases, or wrong/overly harsh products",
+    ],
+    solutions: [
+      "Avoid picking or popping — cover active spots with a plain hydrocolloid patch",
+      "Use gentle ingredient types such as salicylic acid, benzoyl peroxide (spot/wash), azelaic acid, or niacinamide — one at a time",
+      "Protect your barrier with a non-comedogenic moisturizer and daily sunscreen; patch test first",
+    ],
+    ingredients: ["Gentle cleanser", "Salicylic acid", "Benzoyl peroxide", "Niacinamide", "Azelaic acid", "Non-comedogenic moisturizer", "Sunscreen"],
     concernFilter: "acne",
+  },
+  hormonal: {
+    key: "hormonal",
+    category: "Common Blemish Pattern",
+    title: "Hormonal-Pattern Breakouts",
+    summary: "Recurring breakouts that tend to flare cyclically (such as before periods) and often cluster along the chin, jawline, or lower cheeks.",
+    causes: [
+      "Normal hormonal shifts that temporarily boost oil gland activity",
+      "Stress and disrupted sleep increasing oiliness and skin sensitivity",
+      "Layering too many drying spot treatments at once, weakening the skin barrier",
+    ],
+    solutions: [
+      "Keep a steady, gentle routine all month rather than over-stripping during flares",
+      "Calming actives like azelaic acid, niacinamide, or gentle salicylic acid can help support clearer pores",
+      "Pair with a non-comedogenic moisturizer and daily sunscreen; talk to a dermatologist if cyclical flares are painful or persistent",
+    ],
+    ingredients: ["Gentle cleanser", "Azelaic acid", "Niacinamide", "Salicylic acid", "Non-comedogenic moisturizer", "Sunscreen"],
+    concernFilter: "acne",
+    seeDoctor: "If cyclical or jawline breakouts are painful, deep, or leaving marks, a dermatologist can discuss safe targeted options.",
   },
   deep: {
     key: "deep",
-    category: "Acne & Breakout Pattern",
-    title: "Deep or Tender Under-Skin Bumps",
-    summary: "Larger, painful bumps deeper under the skin that take longer to settle.",
-    causes: ["Deep follicular inflammation and hormonal fluctuations", "Genetic sensitivity and strong stress/sleep shifts", "Over-layering drying acne acids that damage the barrier"],
-    solutions: ["Use a cool compress and gentle fragrance-free skincare only", "Never squeeze deep bumps — this increases scarring risk", "Pair soothing barrier care with daily broad-spectrum sunscreen"],
-    ingredients: ["Azelaic acid", "Centella asiatica", "Panthenol", "Ceramides"],
+    category: "Common Blemish Pattern",
+    title: "Deep, Painful or Persistent Breakouts",
+    summary: "Larger, tender bumps deeper under the skin, widespread clusters, or breakouts lasting months that risk leaving scars.",
+    causes: [
+      "Deeper pore inflammation, hormonal shifts, and genetics",
+      "Stress or barrier irritation from harsh bleaching/unregulated creams or scrubs",
+      "Squeezing deep spots, which can worsen inflammation and scarring",
+    ],
+    solutions: [
+      "Stick to a minimal, fragrance-free gentle cleanser, non-comedogenic moisturizer, and daily sunscreen",
+      "Use a cool clean compress for comfort and never squeeze deep bumps",
+      "Book a visit with a qualified dermatologist for proper evaluation and safe care",
+    ],
+    ingredients: ["Gentle cleanser", "Azelaic acid", "Niacinamide", "Ceramides", "Sunscreen"],
     concernFilter: "sensitive",
-    seeDoctor: "Deep, painful or cystic breakouts respond best to a dermatologist's evaluation rather than over-the-counter products alone.",
+    seeDoctor: "Painful, deep, widespread, persistent, or scarring acne should be evaluated by a dermatologist rather than treated with over-the-counter products alone.",
   },
   marks: {
     key: "marks",
     category: "Skin Issue",
-    title: "Post-Acne Marks & Dark Spots (Hyperpigmentation)",
-    summary: "Flat brown or red marks left behind after a breakout or sun exposure.",
-    causes: ["Extra melanin triggered by inflammation after pimples heal", "UV exposure darkening existing spots", "Picking or popping active breakouts"],
-    solutions: ["Wear broad-spectrum SPF 30+ every morning (reapply outdoors)", "Use gentle brightening actives consistently for 6–12 weeks", "Let blemishes heal untouched to prevent new marks"],
-    ingredients: ["Niacinamide", "Vitamin C", "Azelaic acid", "Alpha-arbutin", "Tranexamic acid"],
+    title: "Uneven Tone & Dark Post-Blemish Marks",
+    summary: "Flat brown, pink, or uneven-toned spots left behind after blemishes heal or after sun exposure.",
+    causes: [
+      "Sun exposure stimulating extra pigment on healing skin",
+      "Post-blemish inflammation (especially if spots were picked)",
+      "Skipping daily broad-spectrum sunscreen",
+    ],
+    solutions: [
+      "Make daily broad-spectrum sunscreen your top habit to stop marks from darkening",
+      "Use gentle brightening ingredient types like vitamin C (morning), niacinamide, or azelaic acid consistently",
+      "Avoid unregulated whitening or bleaching creams; patch test every new product",
+    ],
+    ingredients: ["Sunscreen", "Vitamin C", "Niacinamide", "Azelaic acid", "Hyaluronic acid"],
     concernFilter: "pigmentation",
   },
   oily: {
     key: "oily",
     category: "Skin Issue",
-    title: "Excess Shine & Visible Pores",
-    summary: "Midday shine on the forehead, nose and chin with more noticeable pores.",
-    causes: ["Naturally active oil glands plus warm/humid weather", "Dehydrated skin overproducing oil after harsh cleansers", "Skipping lightweight hydration"],
-    solutions: ["Switch to a gentle low-pH gel cleanser (max twice daily)", "Blot oil gently with tissue instead of re-washing", "Use niacinamide serum + oil-free gel moisturiser"],
-    ingredients: ["Niacinamide", "Salicylic acid", "Zinc PCA", "Kaolin clay"],
+    title: "Excess Oiliness & Shine",
+    summary: "Noticeable shine across the forehead, nose, or cheeks, often paired with more visible pores.",
+    causes: [
+      "Naturally active oil glands and warm or humid weather",
+      "Dehydration or harsh cleansers stripping skin so it feels tight yet shiny",
+      "Heavy occlusive creams not suited to oily skin",
+    ],
+    solutions: [
+      "Cleanse gently morning and night with a balanced gel cleanser",
+      "Use niacinamide to help balance shine and a lightweight non-comedogenic gel moisturizer",
+      "Wear a lightweight, non-greasy daily sunscreen and blot midday instead of over-washing",
+    ],
+    ingredients: ["Gentle cleanser", "Niacinamide", "Salicylic acid", "Non-comedogenic moisturizer", "Sunscreen"],
     concernFilter: "oily",
   },
   dry: {
     key: "dry",
     category: "Skin Issue",
-    title: "Dryness & Tightness",
-    summary: "Tightness after cleansing, rough patches or dull-looking surface skin.",
-    causes: ["Lack of skin lipids and moisture-binding humectants", "Hot water, dry air-conditioned/winter air, or foaming sulfates", "Over-exfoliation"],
-    solutions: ["Apply hydrating serum and cream onto slightly damp skin", "Cleanse with lukewarm water and creamy non-foaming washes", "Seal moisture with ceramides or squalane at night"],
-    ingredients: ["Hyaluronic acid", "Glycerin", "Ceramides", "Squalane", "Panthenol"],
+    title: "Dryness & Dehydration",
+    summary: "Skin that feels tight after washing, looks slightly dull, or shows dry/flaky patches.",
+    causes: [
+      "Dehydration and low skin-barrier lipids",
+      "Hot water, dry air, or strong foaming cleansers",
+      "Over-exfoliating or layering strong actives too quickly",
+    ],
+    solutions: [
+      "Switch to a creamy gentle cleanser and lukewarm water",
+      "Apply hyaluronic acid or glycerin serum onto slightly damp skin, then seal with a ceramide moisturizer",
+      "Wear hydrating daily sunscreen and patch test new products",
+    ],
+    ingredients: ["Gentle cleanser", "Hyaluronic acid", "Ceramides", "Glycerin", "Sunscreen"],
     concernFilter: "dry",
   },
   sensitive: {
     key: "sensitive",
     category: "Skin Issue",
-    title: "Sensitivity & Reactivity",
-    summary: "Stinging, itching or flushing when trying new products or weather changes.",
-    causes: ["Weakened skin barrier letting irritants penetrate easily", "Added fragrance, essential oils, denatured alcohol or strong acids", "Introducing too many active products at once"],
-    solutions: ["Pause exfoliants/retinoids and use a fragrance-free barrier routine", "Patch test every new product behind your ear for 48 hours", "Prefer mineral sunscreen (zinc oxide / titanium dioxide)"],
-    ingredients: ["Centella asiatica", "Colloidal oat", "Panthenol", "Allantoin", "Ceramides"],
+    title: "Sensitivity & Easily Irritated Skin",
+    summary: "Skin that stings, flushes, or reacts quickly to new skincare or weather shifts.",
+    causes: [
+      "A stressed skin barrier letting irritants in easily",
+      "Added fragrance, essential oils, harsh scrubs, or introducing multiple actives at once",
+      "Wrong products for your skin type",
+    ],
+    solutions: [
+      "Keep your routine short and fragrance-free: gentle cleanser, soothing barrier moisturizer, daily sunscreen",
+      "Patch test every new product behind your ear or inner arm before full-face use",
+      "Look for soothing ingredients like niacinamide (low strength), centella, panthenol, and ceramides",
+    ],
+    ingredients: ["Gentle cleanser", "Centella", "Panthenol", "Ceramides", "Sunscreen"],
     concernFilter: "sensitive",
   },
   redness: {
     key: "redness",
     category: "Skin Issue",
-    title: "Visible Cheek / Surface Redness",
-    summary: "Flushing or uneven pinkness across cheeks, nose or irritated spots.",
-    causes: ["Barrier irritation, sun/heat exposure or harsh scrubs", "Sensitising fragrance or high-percentage acids", "Underlying vascular sensitivity"],
-    solutions: ["Keep water cool-to-lukewarm and skip physical scrubs", "Soothe with centella, azelaic acid or panthenol", "Protect daily with gentle mineral SPF"],
-    ingredients: ["Azelaic acid", "Centella asiatica", "Niacinamide", "Panthenol"],
+    title: "Visible Redness",
+    summary: "Elevated pinkness or uneven redness noticed across the cheeks, nose, or around blemishes.",
+    causes: [
+      "Barrier irritation, sun/heat exposure, or wind",
+      "Inflamed blemishes, fragrance, or over-exfoliation",
+      "Natural sensitivity in thinner cheek skin",
+    ],
+    solutions: [
+      "Avoid hot water, physical scrubs, and strong fragrances",
+      "Support calm skin with azelaic acid, niacinamide, centella, and hyaluronic acid",
+      "Apply gentle broad-spectrum sunscreen every morning",
+    ],
+    ingredients: ["Azelaic acid", "Niacinamide", "Centella", "Hyaluronic acid", "Sunscreen"],
     concernFilter: "sensitive",
-    seeDoctor: "If redness is persistent, burns, or comes with broken capillaries/flushing, consult a dermatologist.",
+    seeDoctor: "If redness burns, stings, or persists long-term, consult a dermatologist.",
   },
   texture: {
     key: "texture",
     category: "Skin Issue",
     title: "Uneven Surface Texture",
-    summary: "Roughness or tiny bumps where light reflects unevenly across cheeks or forehead.",
-    causes: ["Buildup of dry surface skin cells or mild pore congestion", "Dehydration making fine surface lines look more pronounced", "Inconsistent sun protection"],
-    solutions: ["Hydrate well first before adding any exfoliant", "Use a gentle AHA (lactic or mandelic acid) 1–2 nights a week", "Wear sunscreen every morning to keep texture smooth"],
-    ingredients: ["Lactic acid", "Glycolic acid", "Niacinamide", "Hyaluronic acid"],
+    summary: "Mild roughness or tiny bumps where light reflects unevenly across the skin surface.",
+    causes: [
+      "Dehydration and buildup of dry surface skin cells",
+      "Mild pore congestion or inconsistent sun protection",
+      "Wrong products or skipping moisturizer",
+    ],
+    solutions: [
+      "Prioritize hydration first (hyaluronic acid + non-comedogenic moisturizer)",
+      "Once skin feels calm, gentle exfoliating ingredients (like salicylic acid or mild AHA) a couple nights a week can smooth texture",
+      "Wear daily sunscreen and patch test new actives",
+    ],
+    ingredients: ["Hyaluronic acid", "Niacinamide", "Salicylic acid", "Sunscreen"],
     concernFilter: "dry",
   },
 };
 
-/** Combines the questionnaire (main signal) with the photo shine measurement (secondary). */
-export function estimateSkin(q: QuizAnswers, photo: { oiliness: number; redness: number; unevenness: number; texture: number } | null): SkinEstimate {
-  const qOil = { tight: 0, comfortable: 30, tzone: 60, allover: 90 }[q.afterWash ?? "comfortable"] * 0.5 +
+/** Combines photo metrics (when present) and questionnaire answers into a structured skin estimate. */
+export function estimateSkin(
+  q: QuizAnswers,
+  photo: { oiliness: number; redness: number; unevenness: number; texture: number; blemishCount?: number; blemishZones?: Record<string, number> } | null
+): SkinEstimate {
+  const hasQuizOil = Boolean(q.afterWash || q.midday || q.pores);
+  const qOil =
+    { tight: 0, comfortable: 30, tzone: 60, allover: 90 }[q.afterWash ?? "comfortable"] * 0.5 +
     { flaky: 0, fine: 30, tzone: 60, allover: 90 }[q.midday ?? "fine"] * 0.35 +
     { small: 10, nose: 50, large: 85 }[q.pores ?? "nose"] * 0.15;
-  const qDry = { tight: 90, comfortable: 25, tzone: 20, allover: 5 }[q.afterWash ?? "comfortable"] * 0.6 +
+  const qDry =
+    { tight: 90, comfortable: 25, tzone: 20, allover: 5 }[q.afterWash ?? "comfortable"] * 0.6 +
     { flaky: 90, fine: 25, tzone: 15, allover: 5 }[q.midday ?? "fine"] * 0.4;
 
-  const oiliness = Math.round(photo ? qOil * 0.65 + photo.oiliness * 0.35 : qOil);
-  const dryness = Math.round(photo ? qDry * 0.85 + photo.texture * 0.15 : qDry);
+  const oiliness = Math.round(photo ? (hasQuizOil ? qOil * 0.65 + photo.oiliness * 0.35 : photo.oiliness) : qOil);
+  const dryness = Math.round(photo ? (hasQuizOil ? qDry * 0.85 + photo.texture * 0.15 : Math.max(25, Math.min(75, 100 - photo.oiliness * 0.65))) : qDry);
   const combo = q.afterWash === "tzone" || q.midday === "tzone";
 
   let skinType: SkinType;
@@ -169,25 +322,66 @@ export function estimateSkin(q: QuizAnswers, photo: { oiliness: number; redness:
   else skinType = "normal";
 
   const sensitive = q.reactions === "often" || (q.reactions === "sometimes" && (photo?.redness ?? 0) > 60);
+  const blemishCount = photo?.blemishCount ?? 0;
+
   const concerns: SkinEstimate["concerns"] = [];
   const lvl = (v: number): "low" | "moderate" | "high" => (v >= 66 ? "high" : v >= 40 ? "moderate" : "low");
 
-  if (q.breakouts && q.breakouts !== "rarely") concerns.push({ key: "acne", label: "Breakouts", level: q.breakouts === "often" ? "high" : "moderate", source: "Questionnaire" });
-  if (oiliness >= 45) concerns.push({ key: "oily", label: "Excess oil / shine", level: lvl(oiliness), source: photo ? "Photo shine + questionnaire" : "Questionnaire" });
-  if (dryness >= 45) concerns.push({ key: "dry", label: "Dryness", level: lvl(dryness), source: "Questionnaire" });
-  if (sensitive) concerns.push({ key: "sensitive", label: "Sensitivity", level: q.reactions === "often" ? "high" : "moderate", source: "Questionnaire" });
-  if (photo && photo.redness >= 50) concerns.push({ key: "redness", label: "Visible redness", level: lvl(photo.redness), source: "Photo" });
-  if (q.spots === "yes" || q.breakoutType === "marks" || (photo && photo.unevenness >= 55)) concerns.push({ key: "pigmentation", label: "Uneven tone / dark spots", level: photo ? lvl(Math.max(photo.unevenness, q.spots === "yes" ? 50 : 0)) : "moderate", source: q.spots === "yes" ? (photo ? "Questionnaire + photo" : "Questionnaire") : "Photo" });
-  if (photo && photo.texture >= 60) concerns.push({ key: "texture", label: "Visible texture", level: lvl(photo.texture), source: "Photo (low confidence)" });
+  const hasBreakouts =
+    (q.breakouts && q.breakouts !== "rarely") ||
+    q.blemishPain === "painful" ||
+    q.blemishPus === "pus" ||
+    q.blemishPus === "clogged" ||
+    q.blemishCycle === "yes" ||
+    blemishCount >= 2;
+
+  if (hasBreakouts) {
+    const level: "low" | "moderate" | "high" =
+      q.breakouts === "often" || q.blemishPain === "painful" || blemishCount >= 7 ? "high" : blemishCount >= 3 || q.breakouts === "sometimes" || q.blemishPus === "pus" ? "moderate" : "low";
+    concerns.push({
+      key: "acne",
+      label: "Possible blemishes / breakouts",
+      level,
+      source: blemishCount > 0 && (q.breakouts || q.blemishPus || q.blemishPain) ? "Photo estimate + answers" : blemishCount > 0 ? "Photo estimate" : "Answers",
+    });
+  }
+  if (oiliness >= 45) concerns.push({ key: "oily", label: "Excess oil / shine", level: lvl(oiliness), source: photo ? "Photo shine + answers" : "Answers" });
+  if (dryness >= 45) concerns.push({ key: "dry", label: "Dryness", level: lvl(dryness), source: hasQuizOil ? "Answers" : "Photo estimate" });
+  if (sensitive) concerns.push({ key: "sensitive", label: "Sensitivity", level: q.reactions === "often" ? "high" : "moderate", source: "Answers" });
+  if (photo && photo.redness >= 48) concerns.push({ key: "redness", label: "Visible redness", level: lvl(photo.redness), source: "Photo estimate" });
+  if (q.spots === "yes" || q.breakoutType === "marks" || (photo && photo.unevenness >= 50)) {
+    concerns.push({
+      key: "pigmentation",
+      label: "Uneven tone / dark spots",
+      level: photo ? lvl(Math.max(photo.unevenness, q.spots === "yes" ? 50 : 0)) : "moderate",
+      source: q.spots === "yes" ? (photo ? "Answers + photo" : "Answers") : "Photo estimate",
+    });
+  }
+  if (photo && photo.texture >= 58) concerns.push({ key: "texture", label: "Visible texture", level: lvl(photo.texture), source: "Photo estimate" });
 
   const issues = new Set<IssueGuideKey>();
-  if (q.breakoutType && q.breakoutType !== "none") issues.add(q.breakoutType);
-  else if (q.breakouts && q.breakouts !== "rarely") issues.add(oiliness >= 55 ? "clogged" : "bumps");
+  if (q.blemishPain === "painful" || q.breakoutType === "deep" || q.blemishDuration === "months") issues.add("deep");
+  if (q.blemishCycle === "yes" || ((photo?.blemishZones?.chin ?? 0) >= 2 && hasBreakouts)) issues.add("hormonal");
+  if (q.blemishPus === "pus" || q.breakoutType === "bumps") issues.add("bumps");
+  if (q.blemishPus === "clogged" || q.breakoutType === "clogged") issues.add("clogged");
+  if (hasBreakouts && !issues.size) issues.add(oiliness >= 55 ? "clogged" : "bumps");
+
   for (const c of concerns) {
     if (c.key === "pigmentation") issues.add("marks");
     else if (c.key === "oily" || c.key === "dry" || c.key === "sensitive" || c.key === "redness" || c.key === "texture") issues.add(c.key);
   }
   if (!issues.size) issues.add(skinType === "dry" ? "dry" : skinType === "oily" ? "oily" : "marks");
 
-  return { skinType, sensitive, oiliness, dryness, concerns, issueKeys: [...issues] };
+  // Clear dermatologist flag for painful, deep, widespread, scarring, or persistent problems
+  const dermReasons: string[] = [];
+  if (q.blemishPain === "painful" || q.breakoutType === "deep") dermReasons.push("painful or deep under-skin breakouts");
+  if (q.blemishDuration === "months") dermReasons.push("persistent or scarring breakouts lasting months");
+  if (blemishCount >= 8) dermReasons.push("widespread possible blemish areas across multiple zones");
+
+  const needsDermatologist = dermReasons.length > 0;
+  const dermatologistReason = needsDermatologist
+    ? `Because your scan or answers mention ${dermReasons.join(" and ")}, we strongly recommend seeing a qualified dermatologist for personalized medical care rather than relying on over-the-counter routines alone.`
+    : null;
+
+  return { skinType, sensitive, oiliness, dryness, concerns, issueKeys: [...issues], needsDermatologist, dermatologistReason };
 }

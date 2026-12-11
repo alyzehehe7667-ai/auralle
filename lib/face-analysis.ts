@@ -79,6 +79,14 @@ export type QualityCheck = {
   issues: string[];
 };
 
+export type BlemishZone = "forehead" | "cheeks" | "chin" | "nose";
+export type BlemishSpot = { x: number; y: number; r: number; zone: BlemishZone; strength: number };
+export type BlemishSummary = {
+  count: number;
+  spots: BlemishSpot[];
+  zones: Record<BlemishZone, number>;
+};
+
 export type FaceMetrics = {
   landmarks: NormalizedLandmark[];
   zones: Record<Zone, ZoneStats>;
@@ -87,6 +95,7 @@ export type FaceMetrics = {
   redness: number; // 0–100
   unevenness: number; // 0–100
   texture: number; // 0–100 (weak signal)
+  blemishes: BlemishSummary;
   faceShape: FaceShape;
   quality: QualityCheck;
 };
@@ -177,6 +186,8 @@ export async function analyzeImage(canvas: HTMLCanvasElement): Promise<FaceMetri
   const unevenness = clamp(Math.round((cheekSd - 2) * 14));
   const texture = clamp(Math.round(laplacianTexture(img, w, h, lm[LEFT_CHEEK], lm[RIGHT_CHEEK], r) * 3));
 
+  const blemishes = detectBlemishes(img, w, h, lm, zones, faceW);
+
   return {
     landmarks: lm,
     zones,
@@ -185,9 +196,86 @@ export async function analyzeImage(canvas: HTMLCanvasElement): Promise<FaceMetri
     redness,
     unevenness,
     texture,
+    blemishes,
     faceShape: classifyFaceShape(lm, w, h),
     quality: checkQuality(img, w, h, lm, zones, faceW),
   };
+}
+
+/**
+ * In-browser visual estimator for possible localized red or contrast-raised spots.
+ * Photo never leaves the browser. Estimate only — never a medical diagnosis.
+ */
+function detectBlemishes(
+  img: Uint8ClampedArray,
+  w: number,
+  h: number,
+  lm: NormalizedLandmark[],
+  zones: Record<Zone, ZoneStats>,
+  faceW: number
+): BlemishSummary {
+  const step = Math.max(3, Math.round(faceW * 0.015));
+  const minDist = Math.max(8, faceW * 0.055);
+  const candidates: BlemishSpot[] = [];
+
+  const patches: { zone: BlemishZone; stats: ZoneStats; idxs: number[]; radius: number }[] = [
+    { zone: "forehead", stats: zones.forehead, idxs: [151, 108, 337, 109, 338], radius: faceW * 0.085 },
+    { zone: "cheeks", stats: zones.leftCheek, idxs: [205, 50, 187, 123, 147], radius: faceW * 0.08 },
+    { zone: "cheeks", stats: zones.rightCheek, idxs: [425, 280, 411, 352, 376], radius: faceW * 0.08 },
+    { zone: "nose", stats: zones.nose, idxs: [195, 5, 4, 197], radius: faceW * 0.045 },
+    { zone: "chin", stats: zones.chin, idxs: [199, 175, 200, 171, 396], radius: faceW * 0.075 },
+  ];
+
+  for (const patch of patches) {
+    const baseA = patch.stats.a;
+    const baseL = patch.stats.L;
+    const rad = Math.max(6, Math.round(patch.radius));
+    for (const idx of patch.idxs) {
+      const p = lm[idx];
+      if (!p) continue;
+      const cx = Math.round(p.x * w);
+      const cy = Math.round(p.y * h);
+      for (let dy = -rad; dy <= rad; dy += step) {
+        for (let dx = -rad; dx <= rad; dx += step) {
+          if (dx * dx + dy * dy > rad * rad) continue;
+          const x = cx + dx;
+          const y = cy + dy;
+          if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) continue;
+          const o = (y * w + x) * 4;
+          const lab = rgbToLab(img[o], img[o + 1], img[o + 2]);
+          if (lab.L < 14 || lab.L > 94) continue;
+          const dA = lab.a - baseA;
+          const dL = baseL - lab.L; // darker/shadowed raised edge or post-spot redness
+          const score = dA * 1.15 + Math.max(0, dL) * 0.45;
+          if ((dA >= 4.4 && score >= 5.2) || (dA >= 3.0 && dL >= 6.0 && score >= 6.4)) {
+            candidates.push({
+              x: x / w,
+              y: y / h,
+              r: Math.max(0.012, Math.min(0.026, (faceW * 0.024) / w)),
+              zone: patch.zone,
+              strength: score,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // Non-maximum suppression: keep strongest distinct spots so adjacent pixels merge into one marker
+  candidates.sort((a, b) => b.strength - a.strength);
+  const spots: BlemishSpot[] = [];
+  for (const c of candidates) {
+    const tooClose = spots.some((s) => Math.hypot((s.x - c.x) * w, (s.y - c.y) * h) < minDist);
+    if (!tooClose) {
+      spots.push(c);
+      if (spots.length >= 16) break;
+    }
+  }
+
+  const zoneCounts: Record<BlemishZone, number> = { forehead: 0, cheeks: 0, chin: 0, nose: 0 };
+  for (const s of spots) zoneCounts[s.zone]++;
+
+  return { count: spots.length, spots, zones: zoneCounts };
 }
 
 function laplacianTexture(img: Uint8ClampedArray, w: number, h: number, a: NormalizedLandmark, b: NormalizedLandmark, r: number) {
@@ -245,8 +333,15 @@ export class NoFaceError extends Error {
   }
 }
 
-/** Draws the mesh + analysis zones over the photo. */
-export function drawFaceMap(ctx: CanvasRenderingContext2D, lm: NormalizedLandmark[], w: number, h: number, zoneColors: Partial<Record<Zone, string>>) {
+/** Draws the mesh + analysis zones + optional soft blemish highlights over the photo. */
+export function drawFaceMap(
+  ctx: CanvasRenderingContext2D,
+  lm: NormalizedLandmark[],
+  w: number,
+  h: number,
+  zoneColors: Partial<Record<Zone, string>>,
+  blemishes: BlemishSpot[] = []
+) {
   ctx.save();
   ctx.fillStyle = "rgba(255,255,255,0.55)";
   for (const p of lm) {
@@ -268,6 +363,25 @@ export function drawFaceMap(ctx: CanvasRenderingContext2D, lm: NormalizedLandmar
     ctx.fillStyle = zoneColors[zone] ?? "rgba(173,69,111,0.25)";
     ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.stroke();
+  }
+  // Draw soft, translucent highlight halos over estimated blemish spots (estimate only)
+  for (const spot of blemishes) {
+    const sx = spot.x * w;
+    const sy = spot.y * h;
+    const sr = Math.max(7, spot.r * w);
+    const grad = ctx.createRadialGradient(sx, sy, sr * 0.2, sx, sy, sr * 1.45);
+    grad.addColorStop(0, "rgba(217, 79, 112, 0.34)");
+    grad.addColorStop(0.65, "rgba(217, 79, 112, 0.16)");
+    grad.addColorStop(1, "rgba(217, 79, 112, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = Math.max(1.2, w / 520);
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 0.9, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.restore();

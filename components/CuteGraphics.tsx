@@ -85,35 +85,78 @@ export function FloatingAuraDecor() {
 
 /**
  * Dreamy, delicate, feminine floating background behind the Home hero heading.
- * Includes butterflies, sparkles, flowers, satin bows, hearts, pearls & petals.
+ * Rich Pinterest-inspired layer of butterflies, satin bows, flowers, sparkles, hearts, pearls & petals.
  */
 export function HeroDreamyDecor() {
   return (
     <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden>
-      <div className="animate-bob-slow absolute -left-16 -top-12 h-80 w-80 rounded-full bg-[#FCE8EF]/90 blur-3xl" />
-      <div className="animate-bob absolute left-[24%] top-[28%] h-72 w-72 rounded-full bg-[#F6D5E2]/55 blur-3xl" style={{ animationDelay: "-2s" }} />
-      <div className="animate-bob-slow absolute -bottom-16 left-[4%] h-72 w-72 rounded-full bg-[#F6D5E2]/60 blur-3xl" style={{ animationDelay: "-3.5s" }} />
+      {/* Soft pastel aura clouds */}
+      <div className="animate-bob-slow absolute -left-16 -top-12 h-80 w-80 rounded-full bg-[#FCE8EF]/95 blur-3xl" />
+      <div className="animate-bob absolute left-[24%] top-[28%] h-72 w-72 rounded-full bg-[#F6D5E2]/60 blur-3xl" style={{ animationDelay: "-2s" }} />
+      <div className="animate-bob-slow absolute -bottom-16 left-[4%] h-72 w-72 rounded-full bg-[#F6D5E2]/65 blur-3xl" style={{ animationDelay: "-3.5s" }} />
+      <div className="animate-bob absolute left-[46%] top-[4%] h-56 w-56 rounded-full bg-[#FCE8EF]/75 blur-3xl" style={{ animationDelay: "-1.2s" }} />
 
-      {/* Left hero dreamy layer behind "Discover Your Skin. Define Your Beauty." */}
-      <div className="absolute inset-y-0 left-0 w-full lg:w-[58%]">
-        <Butterfly className="animate-dream-a absolute left-[5%] top-[8%] h-8 w-8 opacity-70" style={{ animationDuration: "8.5s" }} />
-        <Butterfly className="animate-dream-b absolute right-[12%] top-[24%] hidden h-7 w-7 opacity-65 sm:block" style={{ animationDuration: "10.2s", animationDelay: "-2.8s" }} soft />
-        <SatinBow className="animate-dream-b absolute left-[46%] top-[9%] h-7 w-9 opacity-65" style={{ animationDuration: "9.4s", animationDelay: "-1.5s" }} />
-        <SatinBow className="animate-dream-a absolute bottom-[12%] left-[8%] hidden h-6 w-8 opacity-55 sm:block" style={{ animationDuration: "11s", animationDelay: "-4s" }} soft />
-        <Flower className="animate-dream-a absolute left-[3%] top-[44%] h-7 w-7 opacity-60" style={{ animationDuration: "9.8s", animationDelay: "-3.1s" }} />
-        <Flower className="animate-dream-b absolute bottom-[18%] right-[16%] h-6 w-6 opacity-60" style={{ animationDuration: "8.8s", animationDelay: "-5.2s" }} soft />
-        <Heart className="animate-dream-c absolute left-[24%] top-[10%] h-4 w-4 text-[#AD456F]/35" style={{ animationDuration: "6.8s", animationDelay: "-1.2s" }} />
-        <Heart className="animate-dream-c absolute bottom-[28%] right-[8%] hidden h-4 w-4 text-[#AD456F]/30 sm:block" style={{ animationDuration: "7.6s", animationDelay: "-3.6s" }} />
-        <Sparkle className="animate-twinkle absolute left-[72%] top-[14%] h-5 w-5 text-[#AD456F]/45" style={{ animationDuration: "4.6s" }} />
-        <Sparkle className="animate-twinkle absolute left-[12%] top-[24%] h-4 w-4 text-[#AD456F]/40" style={{ animationDuration: "5.4s", animationDelay: "-2.1s" }} />
-        <Sparkle className="animate-twinkle absolute bottom-[14%] left-[44%] h-5 w-5 text-[#AD456F]/40" style={{ animationDuration: "6s", animationDelay: "-1.1s" }} />
-        <Sparkle className="animate-twinkle absolute right-[6%] top-[52%] hidden h-4 w-4 text-[#AD456F]/35 sm:block" style={{ animationDuration: "5.1s", animationDelay: "-3.4s" }} />
-        <Pearl className="animate-dream-c absolute left-[35%] top-[6%] h-4 w-4 opacity-75" style={{ animationDuration: "7.4s", animationDelay: "-0.8s" }} />
-        <Pearl className="animate-dream-c absolute bottom-[26%] left-[4%] h-3.5 w-3.5 opacity-70" style={{ animationDuration: "8.2s", animationDelay: "-2.7s" }} soft />
-        <Pearl className="animate-dream-c absolute bottom-[8%] right-[30%] h-3.5 w-3.5 opacity-75" style={{ animationDuration: "6.9s", animationDelay: "-4.5s" }} />
-        <Petal className="animate-dream-a absolute bottom-[22%] left-[60%] h-5 w-5 opacity-60" style={{ animationDuration: "9.1s", animationDelay: "-1.9s" }} />
-        <Petal className="animate-dream-b absolute bottom-[6%] left-[18%] h-4 w-4 opacity-55" style={{ animationDuration: "10.6s", animationDelay: "-4.8s" }} soft />
-        <Petal className="animate-dream-a absolute right-[20%] top-[10%] hidden h-4 w-4 opacity-55 sm:block" style={{ animationDuration: "8.4s", animationDelay: "-3.3s" }} />
+      {/* Left & center hero dreamy layer behind "Discover Your Skin. Define Your Beauty." */}
+      <div className="absolute inset-y-0 left-0 w-full lg:w-[64%]">
+        {/* Pink butterflies */}
+        <Butterfly className="animate-dream-a absolute left-[4%] top-[7%] h-9 w-9 opacity-75" style={{ animationDuration: "8.4s" }} />
+        <Butterfly className="animate-dream-b absolute right-[10%] top-[20%] hidden h-8 w-8 opacity-70 sm:block" style={{ animationDuration: "10.1s", animationDelay: "-2.8s" }} soft />
+        <Butterfly className="animate-dream-a absolute left-[34%] top-[16%] hidden h-6 w-6 opacity-60 md:block" style={{ animationDuration: "9.3s", animationDelay: "-4.4s" }} />
+        <Butterfly className="animate-dream-b absolute bottom-[16%] left-[26%] h-7 w-7 opacity-65" style={{ animationDuration: "11.2s", animationDelay: "-1.9s" }} soft />
+        <Butterfly className="animate-dream-a absolute bottom-[34%] right-[4%] hidden h-6 w-6 opacity-60 lg:block" style={{ animationDuration: "8.9s", animationDelay: "-5.1s" }} />
+
+        {/* Mini satin bows */}
+        <SatinBow className="animate-dream-b absolute left-[46%] top-[7%] h-8 w-10 opacity-75" style={{ animationDuration: "9.4s", animationDelay: "-1.5s" }} />
+        <SatinBow className="animate-dream-a absolute bottom-[11%] left-[7%] hidden h-7 w-9 opacity-65 sm:block" style={{ animationDuration: "10.8s", animationDelay: "-4s" }} soft />
+        <SatinBow className="animate-dream-b absolute left-[16%] top-[34%] hidden h-6 w-8 opacity-55 md:block" style={{ animationDuration: "9.9s", animationDelay: "-2.4s" }} />
+        <SatinBow className="animate-dream-a absolute bottom-[24%] right-[14%] hidden h-7 w-9 opacity-65 sm:block" style={{ animationDuration: "11.4s", animationDelay: "-6.2s" }} soft />
+        <SatinBow className="animate-dream-b absolute right-[24%] top-[4%] hidden h-6 w-8 opacity-60 lg:block" style={{ animationDuration: "8.7s", animationDelay: "-3.1s" }} />
+
+        {/* Delicate little flowers */}
+        <Flower className="animate-dream-a absolute left-[2%] top-[44%] h-8 w-8 opacity-65" style={{ animationDuration: "9.8s", animationDelay: "-3.1s" }} />
+        <Flower className="animate-dream-b absolute bottom-[18%] right-[18%] h-7 w-7 opacity-65" style={{ animationDuration: "8.8s", animationDelay: "-5.2s" }} soft />
+        <Flower className="animate-dream-a absolute left-[58%] top-[28%] hidden h-6 w-6 opacity-55 sm:block" style={{ animationDuration: "10.5s", animationDelay: "-1.7s" }} />
+        <Flower className="animate-dream-b absolute bottom-[6%] left-[38%] hidden h-6 w-6 opacity-60 sm:block" style={{ animationDuration: "9.2s", animationDelay: "-4.1s" }} soft />
+        <Flower className="animate-dream-a absolute left-[18%] top-[8%] hidden h-5 w-5 opacity-55 md:block" style={{ animationDuration: "10.9s", animationDelay: "-2.3s" }} />
+
+        {/* Tiny pastel hearts */}
+        <Heart className="animate-dream-c absolute left-[24%] top-[10%] h-4 w-4 text-[#AD456F]/38" style={{ animationDuration: "6.8s", animationDelay: "-1.2s" }} />
+        <Heart className="animate-dream-c absolute bottom-[28%] right-[8%] hidden h-4 w-4 text-[#AD456F]/35 sm:block" style={{ animationDuration: "7.6s", animationDelay: "-3.6s" }} />
+        <Heart className="animate-dream-c absolute left-[52%] top-[42%] hidden h-3.5 w-3.5 text-[#AD456F]/28 md:block" style={{ animationDuration: "8.1s", animationDelay: "-2.1s" }} />
+        <Heart className="animate-dream-c absolute bottom-[14%] left-[15%] h-3.5 w-3.5 text-[#AD456F]/32" style={{ animationDuration: "7.3s", animationDelay: "-4.9s" }} />
+
+        {/* Twinkling stars & sparkles */}
+        <Sparkle className="animate-twinkle absolute left-[72%] top-[14%] h-5 w-5 text-[#AD456F]/50" style={{ animationDuration: "4.6s" }} />
+        <Sparkle className="animate-twinkle absolute left-[12%] top-[22%] h-4 w-4 text-[#AD456F]/45" style={{ animationDuration: "5.4s", animationDelay: "-2.1s" }} />
+        <Sparkle className="animate-twinkle absolute bottom-[14%] left-[44%] h-5 w-5 text-[#AD456F]/45" style={{ animationDuration: "6s", animationDelay: "-1.1s" }} />
+        <Sparkle className="animate-twinkle absolute right-[6%] top-[52%] hidden h-4 w-4 text-[#AD456F]/40 sm:block" style={{ animationDuration: "5.1s", animationDelay: "-3.4s" }} />
+        <Sparkle className="animate-twinkle absolute left-[38%] top-[5%] h-4 w-4 text-[#AD456F]/45" style={{ animationDuration: "4.9s", animationDelay: "-0.6s" }} />
+        <Sparkle className="animate-twinkle absolute bottom-[36%] left-[6%] h-4 w-4 text-[#AD456F]/40" style={{ animationDuration: "5.7s", animationDelay: "-2.9s" }} />
+        <Sparkle className="animate-twinkle absolute right-[28%] bottom-[8%] hidden h-5 w-5 text-[#AD456F]/42 sm:block" style={{ animationDuration: "5.2s", animationDelay: "-1.7s" }} />
+
+        {/* Floating pearl-like circles */}
+        <Pearl className="animate-dream-c absolute left-[31%] top-[6%] h-4 w-4 opacity-80" style={{ animationDuration: "7.4s", animationDelay: "-0.8s" }} />
+        <Pearl className="animate-dream-c absolute bottom-[26%] left-[4%] h-3.5 w-3.5 opacity-75" style={{ animationDuration: "8.2s", animationDelay: "-2.7s" }} soft />
+        <Pearl className="animate-dream-c absolute bottom-[8%] right-[32%] h-3.5 w-3.5 opacity-80" style={{ animationDuration: "6.9s", animationDelay: "-4.5s" }} />
+        <Pearl className="animate-dream-c absolute left-[64%] top-[36%] hidden h-3.5 w-3.5 opacity-75 sm:block" style={{ animationDuration: "7.9s", animationDelay: "-1.6s" }} soft />
+        <Pearl className="animate-dream-c absolute left-[9%] top-[62%] hidden h-3.5 w-3.5 opacity-75 sm:block" style={{ animationDuration: "8.6s", animationDelay: "-3.9s" }} />
+
+        {/* Soft pink petals */}
+        <Petal className="animate-dream-a absolute bottom-[22%] left-[58%] h-5 w-5 opacity-65" style={{ animationDuration: "9.1s", animationDelay: "-1.9s" }} />
+        <Petal className="animate-dream-b absolute bottom-[6%] left-[19%] h-4 w-4 opacity-60" style={{ animationDuration: "10.6s", animationDelay: "-4.8s" }} soft />
+        <Petal className="animate-dream-a absolute right-[18%] top-[10%] hidden h-4 w-4 opacity-60 sm:block" style={{ animationDuration: "8.4s", animationDelay: "-3.3s" }} />
+        <Petal className="animate-dream-b absolute left-[42%] top-[28%] hidden h-4 w-4 opacity-50 md:block" style={{ animationDuration: "9.7s", animationDelay: "-5.5s" }} soft />
+        <Petal className="animate-dream-a absolute bottom-[42%] right-[12%] hidden h-4 w-4 opacity-55 lg:block" style={{ animationDuration: "10.3s", animationDelay: "-2.2s" }} />
+      </div>
+
+      {/* Delicate accents gently framing top-right edge near the scan card (stays unobstructed) */}
+      <div className="absolute inset-y-0 right-0 hidden w-[38%] lg:block">
+        <Butterfly className="animate-dream-b absolute right-[8%] top-[10%] h-7 w-7 opacity-65" style={{ animationDuration: "9.6s", animationDelay: "-1.4s" }} />
+        <SatinBow className="animate-dream-a absolute bottom-[12%] right-[6%] h-7 w-9 opacity-65" style={{ animationDuration: "10.4s", animationDelay: "-3.7s" }} soft />
+        <Sparkle className="animate-twinkle absolute right-[18%] top-[16%] h-4 w-4 text-[#AD456F]/45" style={{ animationDuration: "4.8s", animationDelay: "-0.9s" }} />
+        <Sparkle className="animate-twinkle absolute bottom-[24%] right-[10%] h-4 w-4 text-[#AD456F]/40" style={{ animationDuration: "5.5s", animationDelay: "-2.6s" }} />
+        <Flower className="animate-dream-a absolute right-[4%] top-[46%] h-6 w-6 opacity-55" style={{ animationDuration: "9.9s", animationDelay: "-4.1s" }} soft />
+        <Pearl className="animate-dream-c absolute right-[14%] bottom-[8%] h-3.5 w-3.5 opacity-75" style={{ animationDuration: "7.7s", animationDelay: "-2.1s" }} />
       </div>
     </div>
   );

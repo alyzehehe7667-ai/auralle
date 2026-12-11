@@ -15,6 +15,14 @@ type ToneInput = { hex: string; lab: Lab; undertone: Undertone } | null;
 type CatTab = "face" | "cheeks" | "eyes" | "brows" | "lips";
 type PresetId = "natural" | "soft_glam" | "glam";
 type Swatch = { name: string; hex: string; brand?: string };
+export type IncomingShade = {
+  brand: string;
+  product?: string | null;
+  shade_name: string;
+  category: "lipstick" | "blush" | "foundation" | "eyeshadow";
+  hex: string;
+  finish?: string | null;
+};
 
 const FALLBACK_FOUNDATIONS: Swatch[] = [
   { name: "Porcelain Ivory", hex: "#F2D7C5" },
@@ -165,7 +173,7 @@ function makeBareLook(current: MakeupState): MakeupState {
 }
 
 /** Realistic, skin-texture-preserving virtual makeup try-on (runs 100% locally in the browser). */
-export function TryOn({ season, tone = null }: { season: Season | null; tone?: ToneInput }) {
+export function TryOn({ season, tone = null, incomingShade = null }: { season: Season | null; tone?: ToneInput; incomingShade?: IncomingShade | null }) {
   const { consent, give } = useProcessingConsent();
   const { user } = useUser();
 
@@ -181,6 +189,7 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
 
   const [cat, setCat] = useState<CatTab>("face");
   const [activePreset, setActivePreset] = useState<PresetId | null>("natural");
+  const [previewShade, setPreviewShade] = useState<IncomingShade | null>(incomingShade);
   const [running, setRunning] = useState(false);
   const [photoMode, setPhotoMode] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -236,6 +245,65 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
       active = false;
     };
   }, [tone]);
+
+  // Apply incoming brand shade selected from Beauty Shelf or International Makeup
+  useEffect(() => {
+    if (!incomingShade || !/^#[0-9a-f]{6}$/i.test(incomingShade.hex)) return;
+    setPreviewShade(incomingShade);
+    setActivePreset(null);
+    const label = `${incomingShade.brand} · ${incomingShade.shade_name}`;
+    const f = (incomingShade.finish ?? "").toLowerCase();
+    if (incomingShade.category === "lipstick") {
+      setCat("lips");
+      setLook((prev) => ({
+        ...prev,
+        lips: {
+          ...prev.lips,
+          hex: incomingShade.hex,
+          name: label,
+          linerHex: incomingShade.hex,
+          alpha: Math.max(0.42, prev.lips.alpha),
+          finish: /gloss|shine|oil|satin|dewy/.test(f) ? "glossy" : "matte",
+        },
+      }));
+    } else if (incomingShade.category === "blush") {
+      setCat("cheeks");
+      setLook((prev) => ({
+        ...prev,
+        blush: {
+          ...prev.blush,
+          hex: incomingShade.hex,
+          name: label,
+          alpha: Math.max(0.32, prev.blush.alpha),
+          finish: /shimmer|dewy|glow|luminous/.test(f) ? "shimmer" : "matte",
+        },
+      }));
+    } else if (incomingShade.category === "foundation") {
+      setCat("face");
+      setLook((prev) => ({
+        ...prev,
+        foundation: {
+          ...prev.foundation,
+          hex: incomingShade.hex,
+          name: label,
+          alpha: Math.max(0.3, prev.foundation.alpha),
+          finish: /matte/.test(f) ? "matte" : /dewy|glow|radiant|luminous/.test(f) ? "dewy" : "natural",
+        },
+      }));
+    } else if (incomingShade.category === "eyeshadow") {
+      setCat("eyes");
+      setLook((prev) => ({
+        ...prev,
+        eyeshadow: {
+          ...prev.eyeshadow,
+          hex: incomingShade.hex,
+          name: label,
+          alpha: Math.max(0.34, prev.eyeshadow.alpha),
+          finish: /shimmer|metallic|satin|glitter/.test(f) ? "shimmer" : "matte",
+        },
+      }));
+    }
+  }, [incomingShade]);
 
   // Update suggested shades smoothly when season changes
   useEffect(() => {
@@ -485,6 +553,23 @@ export function TryOn({ season, tone = null }: { season: Season | null; tone?: T
     <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
       {/* Left: Live / Photo Mirror */}
       <div className="card overflow-hidden p-4">
+        {previewShade && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-light bg-blush/55 px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="h-6 w-6 shrink-0 rounded-full border-2 border-white shadow-sm" style={{ background: previewShade.hex }} />
+              <div>
+                <p className="font-semibold text-cocoa">
+                  {previewShade.brand} · {previewShade.shade_name}
+                  {previewShade.product ? <span className="font-normal text-cocoa-soft"> ({previewShade.product})</span> : null}
+                </p>
+                <p className="text-[11px] text-cocoa-soft">Approximate shade preview. Real colour may differ by screen, lighting and finish.</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setPreviewShade(null)} className="text-[11px] font-medium text-rose hover:underline">
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className={`relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-blush via-cream to-rose-light/60 ${running ? "ring-2 ring-rose/50" : ""}`}>
           <span className="animate-sparkle pointer-events-none absolute right-4 top-3 z-10 text-rose/60" aria-hidden>✦</span>
           <video ref={videoRef} playsInline muted className="hidden" />

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, Notice, Tabs } from "@/components/ui";
 import { BookmarkIcon, HeartIcon } from "@/components/icons";
+import { BrandShadesModal } from "@/components/BrandShadesModal";
 import { useUser } from "@/components/UserProvider";
 import { BUDGETS, CONCERN_KEYWORDS, irritantReason, type Budget } from "@/lib/beauty-data";
 import { KBEAUTY_BRAND_PILLS, LUXURY_BRAND_PILLS, SEPHORA_SKINCARE_BRAND_PILLS } from "@/lib/product-filters";
@@ -130,7 +131,17 @@ function cleanCategoryLabel(category: string | null) {
   return parts.slice(0, 2).join(" · ") || category.split(",")[0]?.trim() || null;
 }
 
-function ProductCard({ p, inCompare, onCompare }: { p: Product; inCompare: boolean; onCompare: (r: Ref) => void }) {
+function ProductCard({
+  p,
+  inCompare,
+  onCompare,
+  onOpenShades,
+}: {
+  p: Product;
+  inCompare: boolean;
+  onCompare: (r: Ref) => void;
+  onOpenShades?: (brand: string, product: string) => void;
+}) {
   const { user } = useUser();
   const [msg, setMsg] = useState<string | null>(null);
   const [imgBroken, setImgBroken] = useState(false);
@@ -240,6 +251,11 @@ function ProductCard({ p, inCompare, onCompare }: { p: Product; inCompare: boole
           <button type="button" onClick={() => save("product")} className="btn-soft btn-sm" aria-label="Save product">
             <BookmarkIcon width={14} height={14} /> Save
           </button>
+          {onOpenShades && p.brand && (p.is_luxury || p.collection === "luxury" || /makeup|lip|blush|foundation|eyeshadow/i.test(p.category ?? "")) && (
+            <button type="button" onClick={() => onOpenShades(p.brand!, p.name)} className="btn-ghost btn-sm text-rose">
+              Shades · Try on
+            </button>
+          )}
           {p.url && /^https?:\/\//.test(p.url) && (
             <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="ml-auto text-xs font-medium text-rose hover:underline">
               View ↗
@@ -266,6 +282,7 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [profileHint, setProfileHint] = useState<{ budget: Budget | null; concern: string | null } | null>(null);
+  const [shadeTarget, setShadeTarget] = useState<{ brand: string; product: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -434,7 +451,15 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {data.items.map((p) => <ProductCard key={`${p.source}-${p.id}`} p={p} inCompare={compare.some((c) => c.id === p.id && c.source === p.source)} onCompare={onCompare} />)}
+              {data.items.map((p) => (
+                <ProductCard
+                  key={`${p.source}-${p.id}`}
+                  p={p}
+                  inCompare={compare.some((c) => c.id === p.id && c.source === p.source)}
+                  onCompare={onCompare}
+                  onOpenShades={scope === "intl_makeup" || p.is_luxury ? (brand, product) => setShadeTarget({ brand, product }) : undefined}
+                />
+              ))}
             </div>
             {data.items.length >= (page + 1) * 24 && (
               <div className="flex justify-center">
@@ -448,6 +473,9 @@ function Finder({ status, compare, onCompare, goCompare }: { status: Status; com
         <div className="sticky bottom-20 z-30 flex justify-center lg:bottom-6">
           <button onClick={goCompare} className="btn-primary shadow-glow">Compare {compare.length} product{compare.length > 1 ? "s" : ""} →</button>
         </div>
+      )}
+      {shadeTarget && (
+        <BrandShadesModal brand={shadeTarget.brand} product={shadeTarget.product} onClose={() => setShadeTarget(null)} />
       )}
     </div>
   );
